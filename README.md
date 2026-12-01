@@ -1,1 +1,61 @@
-﻿# RoomWise AI
+# RoomWise AI
+
+**RoomWise AI** is a browser-native, AI-powered 3D interior design, spatial optimization, and WebXR virtual reality studio developed as a B.Tech Robotics and Artificial Intelligence academic engineering project.
+
+> **Current Status**: **`v0.1.0` High-Fidelity Visual Foundation** (`accepted` on `main`). See [`ROADMAP.md`](./ROADMAP.md) for upcoming releases (next: `v0.2.0` Interactive Interior Editor).
+
+---
+
+## Implemented in v0.1.0
+
+- **Photorealistic Modern Oak Bedroom (`4.8 m × 4.2 m × 2.8 m`)**: Bundled CC0/CC-BY/FAL `.glb` furniture and decor, PBR oak plank flooring, matte plaster walls with physical window/door cutouts, and warm natural lighting with soft & contact shadows.
+- **Interactive Camera & Wall Cutaway**: Smooth orbit/pan/zoom, `Dollhouse` (camera-facing automatic wall cutaway), orthographic `Top-Down` floor plan, and interior `Room View`, plus `Fit Room`, `Reset`, and click-to-focus object inspection.
+- **Studio Interface & Presentation Mode**: Collapsible scene inventory and contextual inspector with real-world meter coordinates and license provenance, graphics quality profiles (`Performance`, `Balanced`, `High Quality`), fullscreen presentation mode, and read-only WebXR capability probe.
+
+---
+
+## Quick Start
+
+**Prerequisites**: Node.js LTS (verified with `v26.13.1` / `npm 11.20.0`).
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+### Quality & Verification Commands
+
+```powershell
+cd frontend
+npm run typecheck   # TypeScript strict check
+npm run lint        # ESLint check
+npm run test        # Vitest unit & component tests
+npm run build       # Production Vite build
+npm run test:e2e    # Playwright headless browser & screenshot suite
+```
+
+---
+
+## Technology Stack
+
+- **Frontend**: React `19.3.1`, TypeScript (`~5.9.3` strict), Vite `8.4.0`, Tailwind CSS `4.3.5`, Zustand `5.1.0`, Zod `4.6.7`, Lucide Icons
+- **3D & XR**: Three.js `0.187.0`, React Three Fiber `9.8.2`, Drei `10.7.9`, WebXR smoke check (`@react-three/xr` planned for `v0.7.0`)
+- **Backend & AI (`v0.5.0+`)**: Python 3.12, FastAPI, Pydantic, NumPy, SciPy, OpenRouter API (planned)
+- **Quality & Testing**: Vitest `5.1.2`, React Testing Library, Playwright `1.65.1`, GitHub Actions
+
+---
+
+## Repository Documentation
+
+- [Persistent Agent Instructions](./AGENTS.md)
+- [Development Roadmap](./ROADMAP.md)
+- [Changelog](./CHANGELOG.md)
+- [Project Vision](./docs/PROJECT_VISION.md)
+- [System Architecture](./docs/ARCHITECTURE.md)
+- [Development Guidelines](./docs/DEVELOPMENT_GUIDELINES.md)
+- [Testing Strategy](./docs/TESTING_STRATEGY.md)
+- [Asset Manifest](./docs/assets/ASSET_MANIFEST.md)
+- [ADR-001: Browser-Native Architecture](./docs/decisions/ADR-001-browser-native-architecture.md)
+- [v0.1.0 Release Tracking](./docs/releases/v0.1.0.md)
+- [v0.1.0 Verification Report](./evidence/v0.1.0/verification-report.md)
