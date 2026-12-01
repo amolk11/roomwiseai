@@ -1,4 +1,5 @@
 export type WallOrientation = 'west' | 'south' | 'east' | 'north';
+export type WallSide = WallOrientation;
 
 export type OpeningKind = 'door' | 'window';
 
@@ -8,7 +9,7 @@ export type QualityProfile = 'performance' | 'balanced' | 'high';
 
 export type EditMode = 'select' | 'move' | 'rotate';
 
-export type PlacementType = 'floor' | 'surface' | 'wall' | 'ceiling' | 'fixed';
+export type PlacementType = 'floor' | 'surface' | 'wall' | 'opening' | 'ceiling' | 'fixed';
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'restored' | 'error';
 
@@ -39,6 +40,27 @@ export interface RoomOpening {
   label: string;
 }
 
+export interface WallAnchor {
+  wall: WallSide;
+  normalizedPosition: number; // 0..1 along interior wall span
+  elevationY: number; // vertical bottom/center anchor in meters above floor
+  wallOffset: number; // inward offset from interior wall face (m)
+}
+
+export interface OpeningAttachment {
+  openingId: string;
+  sideOffset: number; // signed horizontal offset from opening center along host WallFrame +tangent (m)
+  sillRelativeY: number; // elevation offset relative to host opening sillHeight (m)
+  wallOffset: number; // inward offset from interior wall face (m)
+}
+
+export interface CeilingAnchor {
+  /** Normalized or bounded interior position along X (width) & Z (length); uses normalized 0..1 center ratios */
+  normalizedX: number;
+  normalizedZ: number;
+  dropFromCeiling: number; // meters below ceiling (item base Y = dimensions.height - dropFromCeiling)
+}
+
 export interface FurnitureInstance {
   id: string;
   catalogId: string;
@@ -48,11 +70,14 @@ export interface FurnitureInstance {
   scale: [number, number, number];
   supportId?: string;
   attachedWall?: WallOrientation;
+  wallAnchor?: WallAnchor;
+  openingAttachment?: OpeningAttachment;
   ceilingMounted?: boolean;
+  ceilingAnchor?: CeilingAnchor;
 }
 
 export interface ProjectDocument {
-  schemaVersion: '1.0.0';
+  schemaVersion: '1.1.0';
   id: string;
   name: string;
   roomType: 'bedroom';
