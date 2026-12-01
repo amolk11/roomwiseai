@@ -13,7 +13,7 @@
 | :--- | :--- | :--- | :--- |
 | TypeScript Strict Check | `npm run typecheck` | Passed | `tsc --noEmit -p tsconfig.app.json` (0 errors) |
 | ESLint | `npm run lint` | Passed | `eslint .` (0 errors, 0 warnings) |
-| Unit & Component Tests | `npm run test` | Passed (55/55) | 10 files: `wallFrame.test.ts` (4), `openings.test.ts` (5), `roomResize.test.ts` (3), `roomCutaway.test.ts` (10), `bounds.test.ts` (8), `commandHistory.test.ts` (4), `localPersistence.test.ts` (7), `projectSchema.test.ts` (3), `webxrSmokeCheck.test.ts` (3), `StudioShell.test.tsx` (8) |
+| Unit & Component Tests | `npm run test` | Passed (56/56) | 10 files: `wallFrame.test.ts` (4), `openings.test.ts` (5), `roomResize.test.ts` (3), `roomCutaway.test.ts` (10), `bounds.test.ts` (8), `commandHistory.test.ts` (5), `localPersistence.test.ts` (7), `projectSchema.test.ts` (3), `webxrSmokeCheck.test.ts` (3), `StudioShell.test.tsx` (8) |
 | Production Build | `npm run build` | Passed | `tsc -b && vite build` (`1.36 s`) |
 | Playwright E2E & Visual | `npm run test:e2e` | Passed (5/5) | `room-architecture.spec.ts` (1/1, 22 captures), `interior-editor.spec.ts` (2/2 regression check), `visual-foundation.spec.ts` (2/2 regression check); 0 console/page/HTTP >=400 errors |
 
@@ -49,7 +49,7 @@ Measured in installed **Google Chrome** using Direct3D 11 ANGLE (`Intel(R) Iris(
 
 | File | Verified Scenario |
 | :--- | :--- |
-| `01-default-bedroom-after-migration.png` | Lossless `v1.0.0 -> v1.1.0` migration on load (`20.16 m²`, migration banner) |
+| `01-default-bedroom-after-migration.png` | Lossless legacy schema `1.0.0 -> 1.1.0` migration on load (`20.16 m²`, migration banner) |
 | `02-room-configuration-draft.png` | Detached room dimension draft (`Draft` badge active, zero premature commits) |
 | `03-expanded-room-dimensions.png` | Expanded `6.50 × 5.50 × 3.10 m` bedroom (`35.75 m²`, `0.20 m` walls) |
 | `04-larger-furnished-room.png` | Expanded floor space furnished cleanly with repositioned lounge armchair |

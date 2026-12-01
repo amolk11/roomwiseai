@@ -22,7 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Transactional Architectural Commands (`src/commands/architecturalCommands.ts`)**: Added `ResizeRoomCommand`, `AddOpeningCommand`, `UpdateOpeningCommand`, and `RemoveOpeningCommand` (atomically handling linked curtains) into the single `CommandHistory` (`100` entries), plus cancellation of active pointer drags before architectural commits.
 - **Modular Parametric Openings, Seamless Wall UVs & Dimension Overlays (`src/scene/`)**: Added fixed-profile parametric procedural doors & windows (`OpeningAssembly.tsx`), wall-constrained horizontal drag bar, exterior corner junction columns (`getExteriorCornerColumns`) fixing East/West wall alignment and eliminating corner gaps, continuous physical-meter plaster panel UVs in `BedroomArchitecture.tsx`, proportional sunlight/contact shadow scaling, interior-side focus for wall fixtures, synchronous `Ceiling` toggle visibility, and `RoomDimensionsOverlay.tsx`.
 - **Parametric Room & Opening Editing UI (`src/components/`)**: Added detached `RoomDimensionsDraftPanel.tsx` (`Apply Changes` / `Cancel` / multi-error validation summary), `SelectedOpeningInspector.tsx` (synced physical center meters & normalized position), `ConfirmOpeningDeleteDialog.tsx`, and toolbar `Ceiling` & `Measure` toggles.
-- **Verification & Evidence Suite**: Expanded Vitest suite (`55` tests across `10` files) and added Playwright `room-architecture.spec.ts` capturing `22` visual verification screenshots in `evidence/v0.3.0/`.
+- **Verification & Evidence Suite**: Expanded Vitest suite (`56` tests across `10` files) and added Playwright `room-architecture.spec.ts` capturing `22` visual verification screenshots in `evidence/v0.3.0/`.
+
+### Hardened (Final Pre-Release Audit)
+- Added store-to-hook `isTransforming` synchronization in `useFurnitureDrag.ts` and `OpeningAssembly.tsx` so active furniture/opening drags cancel cleanly if interrupted by conflicting architectural commands.
+- Normalized orthographic `Top-Down` camera focus targeting (`CameraController.tsx`) so focusing furniture or openings in `top-down` centers overhead cleanly without skewing the orthographic camera.
+- Standardized user-facing migration/validation strings and documentation references to distinguish legacy project `schema 1.0.0` / `schema 1.1.0` from application release versions.
 
 ---
 
