@@ -2,7 +2,7 @@
 
 All 3D models, PBR texture maps, and HDRI environments bundled in `frontend/public/assets/` are documented below with verified provenance, licensing, scale normalization, and optimization details.
 
-> **Total Bundled Payload (`v0.1.0`)**: **10.82 MB** across 15 GLB models, 5 PBR texture maps, and 1 HDRI environment map.
+> **Total Bundled Payload (`v0.2.0`)**: **11.30 MB** across 15 GLB models, 5 PBR texture maps, 1 HDRI environment map, and 13 rendered catalog thumbnails (`34` local files total).
 
 ---
 
@@ -47,7 +47,29 @@ All models were converted/packed into self-contained binary `.glb` files with We
 
 ---
 
-## 4. Attribution Notices
+## 4. Catalog Thumbnails (`frontend/public/assets/thumbnails/`)
+
+All `13` furniture and decor catalog items include locally bundled `320 × 240` PNG studio preview thumbnails (`487.4 KB` total) pre-rendered from the bundled GLB models in Headless Chromium with warm studio key lighting so the Catalog panel loads reliably offline with zero runtime external URL dependencies.
+
+| Asset ID | Thumbnail Path | Size | Derived From Model License |
+| :--- | :--- | :---: | :--- |
+| `queen_bed` | `thumbnails/queen_bed.png` | 20.1 KB | `queen_bed.glb` (CC-BY 3.0) |
+| `bedside_table` | `thumbnails/bedside_table.png` | 88.8 KB | `bedside_table.glb` (CC0 1.0) |
+| `wardrobe` | `thumbnails/wardrobe.png` | 30.7 KB | `wardrobe.glb` (CC-BY 3.0) |
+| `study_desk` | `thumbnails/study_desk.png` | 30.1 KB | `study_desk.glb` (CC-BY 3.0) |
+| `study_chair` | `thumbnails/study_chair.png` | 27.3 KB | `study_chair.glb` (CC0 1.0) |
+| `accent_armchair` | `thumbnails/accent_armchair.png` | 53.5 KB | `accent_armchair.glb` (CC0 1.0) |
+| `area_rug` | `thumbnails/area_rug.png` | 48.0 KB | `area_rug.glb` (Free Art License 1.3) |
+| `potted_plant` | `thumbnails/potted_plant.png` | 27.3 KB | `potted_plant.glb` (CC0 1.0) |
+| `table_lamp` | `thumbnails/table_lamp.png` | 24.0 KB | `table_lamp.glb` (CC-BY 3.0) |
+| `books_set` | `thumbnails/books_set.png` | 41.0 KB | `books_set.glb` (CC0 1.0) |
+| `wall_frame` | `thumbnails/wall_frame.png` | 44.7 KB | `wall_frame.glb` (CC0 1.0) |
+| `curtains` | `thumbnails/curtains.png` | 36.5 KB | `curtains.glb` (CC-BY 3.0) |
+| `ceiling_lamp` | `thumbnails/ceiling_lamp.png` | 15.4 KB | `ceiling_lamp.glb` (CC0 1.0) |
+
+---
+
+## 5. Attribution Notices
 
 - **Poly Haven Assets** (`side_table_01`, `dining_chair_02`, `modern_arm_chair_01`, `potted_plant_01`, `hanging_picture_frame_01`, `book_encyclopedia_set_01`, `modern_ceiling_lamp_01`, `plank_flooring_02`, `white_plaster_02`, `blinds`): Released under **CC0 1.0 Universal** (public domain).
 - **Scopia Virtual Architecture** (`curtains`, `bedroom_door`, `bedroom_window`): Created by Resources.blogscopia / Scopia Virtual Architecture, licensed under **CC-BY 3.0 Unported**.

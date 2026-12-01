@@ -1,18 +1,26 @@
 import { useState } from 'react';
 import {
   Box,
+  Check,
   Compass,
   Eye,
   Glasses,
   Layers,
+  Magnet,
   Maximize2,
   Minimize2,
+  MousePointer,
+  Move,
+  Redo2,
   RotateCcw,
+  RotateCw,
   Scan,
+  Undo2,
 } from 'lucide-react';
+import { getCatalogItem } from '../catalog/furnitureCatalog';
 import { QUALITY_PROFILES } from '../scene/qualityConfig';
 import { useStudioStore } from '../state/useStudioStore';
-import type { QualityProfile, ViewMode } from '../types/room';
+import type { EditMode, QualityProfile, ViewMode } from '../types/room';
 
 const VIEW_MODES: { id: ViewMode; label: string; icon: typeof Box }[] = [
   { id: 'dollhouse', label: 'Dollhouse', icon: Box },
@@ -20,18 +28,44 @@ const VIEW_MODES: { id: ViewMode; label: string; icon: typeof Box }[] = [
   { id: 'room', label: 'Room View', icon: Eye },
 ];
 
+const EDIT_MODES: { id: EditMode; label: string; shortcut: string; icon: typeof MousePointer }[] = [
+  { id: 'select', label: 'Select', shortcut: 'Q', icon: MousePointer },
+  { id: 'move', label: 'Move', shortcut: 'W', icon: Move },
+  { id: 'rotate', label: 'Rotate', shortcut: 'E', icon: RotateCw },
+];
+
 export function TopToolbar() {
   const project = useStudioStore((s) => s.project);
   const viewMode = useStudioStore((s) => s.viewMode);
+  const editMode = useStudioStore((s) => s.editMode);
+  const snapEnabled = useStudioStore((s) => s.snapEnabled);
+  const selectedItemId = useStudioStore((s) => s.selectedItemId);
   const qualityProfile = useStudioStore((s) => s.qualityProfile);
   const webxrStatus = useStudioStore((s) => s.webxrStatus);
+  const saveStatus = useStudioStore((s) => s.saveStatus);
+  const saveMessage = useStudioStore((s) => s.saveMessage);
+  const canUndo = useStudioStore((s) => s.canUndo);
+  const canRedo = useStudioStore((s) => s.canRedo);
+  const undoLabel = useStudioStore((s) => s.undoLabel);
+  const redoLabel = useStudioStore((s) => s.redoLabel);
+
   const setViewMode = useStudioStore((s) => s.setViewMode);
+  const setEditMode = useStudioStore((s) => s.setEditMode);
+  const setSnapEnabled = useStudioStore((s) => s.setSnapEnabled);
   const setQualityProfile = useStudioStore((s) => s.setQualityProfile);
   const fitRoom = useStudioStore((s) => s.fitRoom);
   const resetView = useStudioStore((s) => s.resetView);
+  const undo = useStudioStore((s) => s.undo);
+  const redo = useStudioStore((s) => s.redo);
   const enterPresentationMode = useStudioStore((s) => s.enterPresentationMode);
 
   const [xrOpen, setXrOpen] = useState(false);
+
+  const selectedItem = project.furniture.find((f) => f.id === selectedItemId);
+  const selectedCat = selectedItem ? getCatalogItem(selectedItem.catalogId) : undefined;
+  const canTransformSelected = Boolean(
+    selectedCat && selectedCat.placementType === 'floor',
+  );
 
   const handlePresent = async () => {
     enterPresentationMode();
@@ -44,10 +78,21 @@ export function TopToolbar() {
     }
   };
 
+  const saveLabel =
+    saveStatus === 'saving'
+      ? 'Saving locally…'
+      : saveStatus === 'saved'
+        ? 'Saved locally'
+        : saveStatus === 'restored'
+          ? 'Restored local project'
+          : saveStatus === 'error'
+            ? 'Save failed'
+            : 'Local session';
+
   return (
-    <header className="relative z-30 flex h-12 shrink-0 items-center justify-between gap-3 border-b border-stone-200 bg-white/95 px-4 backdrop-blur-xs">
-      {/* Branding & Active Room */}
-      <div className="flex min-w-0 items-center gap-3">
+    <header className="relative z-30 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-stone-200 bg-white/95 px-3 backdrop-blur-xs">
+      {/* Left: Brand, Save Status & History */}
+      <div className="flex min-w-0 items-center gap-2">
         <div className="flex shrink-0 items-center gap-2">
           <div className="flex h-7 w-7 items-center justify-center rounded-md bg-stone-900 text-amber-300">
             <Compass className="h-4 w-4" />
@@ -57,21 +102,104 @@ export function TopToolbar() {
           </span>
         </div>
 
-        <span className="hidden h-4 w-px bg-stone-200 xl:inline-block" />
+        <span
+          title={saveMessage ?? saveLabel}
+          aria-label={saveLabel}
+          className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-medium 2xl:px-2 ${
+            saveStatus === 'error'
+              ? 'bg-red-50 text-red-700'
+              : saveStatus === 'saving'
+                ? 'bg-amber-50 text-amber-800'
+                : 'bg-stone-100 text-stone-600'
+          }`}
+        >
+          {(saveStatus === 'saved' || saveStatus === 'restored') && (
+            <Check className="h-3 w-3 shrink-0 text-emerald-600" />
+          )}
+          <span className="hidden 2xl:inline">{saveLabel}</span>
+        </span>
 
-        <div className="hidden min-w-0 items-center gap-2 xl:flex">
-          <span className="truncate text-xs font-medium text-stone-700">
-            {project.name}
-          </span>
-          <span className="whitespace-nowrap rounded-md bg-stone-100 px-1.5 py-0.5 text-[11px] font-medium text-stone-600 tabular-nums">
-            {project.dimensions.width.toFixed(1)} × {project.dimensions.length.toFixed(1)} ×{' '}
-            {project.dimensions.height.toFixed(1)} m
-          </span>
+        <span className="h-4 w-px bg-stone-200" />
+
+        <div className="flex items-center gap-0.5">
+          <button
+            type="button"
+            onClick={() => undo()}
+            disabled={!canUndo}
+            title={undoLabel ? `Undo: ${undoLabel} (Ctrl+Z)` : 'Undo (Ctrl+Z)'}
+            aria-label="Undo"
+            className="rounded-md p-1.5 text-stone-700 transition-colors hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-35"
+          >
+            <Undo2 className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => redo()}
+            disabled={!canRedo}
+            title={redoLabel ? `Redo: ${redoLabel} (Ctrl+Y)` : 'Redo (Ctrl+Y)'}
+            aria-label="Redo"
+            className="rounded-md p-1.5 text-stone-700 transition-colors hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-35"
+          >
+            <Redo2 className="h-4 w-4" />
+          </button>
         </div>
       </div>
 
-      {/* Center View Mode Switcher & Camera Framing */}
-      <div className="flex shrink-0 items-center gap-2">
+      {/* Center: Edit Tools, Snap, View Modes & Camera Framing */}
+      <div className="flex shrink-0 items-center gap-1.5 2xl:gap-2">
+        <div
+          role="group"
+          aria-label="Editing Tool Mode"
+          className="flex items-center rounded-lg border border-stone-200 bg-stone-100/80 p-0.5"
+        >
+          {EDIT_MODES.map(({ id, label, shortcut, icon: Icon }) => {
+            const active = editMode === id;
+            const disabled =
+              id !== 'select' && Boolean(selectedItem) && !canTransformSelected;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-label={label}
+                aria-pressed={active}
+                disabled={disabled}
+                onClick={() => setEditMode(id)}
+                title={
+                  disabled
+                    ? `${label} disabled for non-floor items`
+                    : `${label} mode (${shortcut})`
+                }
+                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+                  active
+                    ? 'bg-amber-700 text-white shadow-2xs'
+                    : 'text-stone-600 hover:text-stone-900 disabled:cursor-not-allowed disabled:opacity-40'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span className="hidden lg:inline">{label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          aria-label={snapEnabled ? 'Snap On' : 'Snap Off'}
+          aria-pressed={snapEnabled}
+          onClick={() => setSnapEnabled(!snapEnabled)}
+          title="Toggle grid & angle snapping (0.10 m / 15°)"
+          className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+            snapEnabled
+              ? 'border-amber-700/40 bg-amber-700/10 text-amber-900'
+              : 'border-stone-200 bg-white text-stone-600 hover:text-stone-900'
+          }`}
+        >
+          <Magnet className="h-3.5 w-3.5" />
+          <span className="hidden 2xl:inline">{snapEnabled ? 'Snap On' : 'Snap Off'}</span>
+        </button>
+
+        <span className="h-4 w-px bg-stone-200" />
+
         <nav
           aria-label="Viewport Camera Mode"
           className="flex items-center rounded-lg border border-stone-200 bg-stone-100/80 p-0.5"
@@ -84,7 +212,7 @@ export function TopToolbar() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setViewMode(id)}
-                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium transition-colors ${
                   active
                     ? 'bg-white text-stone-900 shadow-xs'
                     : 'text-stone-600 hover:text-stone-900'
@@ -101,49 +229,47 @@ export function TopToolbar() {
           <button
             type="button"
             onClick={fitRoom}
+            aria-label="Fit Room"
             title="Fit room in viewport"
-            className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-50 hover:text-stone-900"
+            className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-stone-200 bg-white px-2 py-1 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-50 hover:text-stone-900"
           >
             <Scan className="h-3.5 w-3.5" />
-            <span className="hidden md:inline">Fit Room</span>
+            <span className="hidden 2xl:inline">Fit Room</span>
           </button>
           <button
             type="button"
             onClick={resetView}
-            title="Reset to default dollhouse view"
-            className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-50 hover:text-stone-900"
+            aria-label="Reset"
+            title="Reset camera view"
+            className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-stone-200 bg-white px-2 py-1 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-50 hover:text-stone-900"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            <span className="hidden md:inline">Reset</span>
+            <span className="hidden 2xl:inline">Reset</span>
           </button>
         </div>
       </div>
 
-      {/* Right Quality Profile, WebXR Probe, Presentation Mode */}
-      <div className="flex shrink-0 items-center gap-2">
-        <label className="flex items-center gap-1.5 text-xs text-stone-600">
-          <span className="hidden xl:inline">Quality</span>
-          <select
-            aria-label="Graphics Quality Profile"
-            value={qualityProfile}
-            onChange={(e) => setQualityProfile(e.target.value as QualityProfile)}
-            className="rounded-md border border-stone-200 bg-white px-2 py-1 text-xs font-medium text-stone-800 outline-none focus:border-amber-700"
-          >
-            {(Object.keys(QUALITY_PROFILES) as QualityProfile[]).map((key) => (
-              <option key={key} value={key}>
-                {QUALITY_PROFILES[key].label}
-              </option>
-            ))}
-          </select>
-        </label>
+      {/* Right: Quality Profile, WebXR Probe, Presentation Mode */}
+      <div className="flex shrink-0 items-center gap-1.5">
+        <select
+          aria-label="Graphics Quality Profile"
+          value={qualityProfile}
+          onChange={(e) => setQualityProfile(e.target.value as QualityProfile)}
+          className="rounded-md border border-stone-200 bg-white px-2 py-1 text-xs font-medium text-stone-800 outline-none focus:border-amber-700"
+        >
+          {(Object.keys(QUALITY_PROFILES) as QualityProfile[]).map((key) => (
+            <option key={key} value={key}>
+              {QUALITY_PROFILES[key].label}
+            </option>
+          ))}
+        </select>
 
-        {/* Read-only WebXR capability smoke check popover */}
         <div className="relative">
           <button
             type="button"
             onClick={() => setXrOpen((v) => !v)}
             aria-expanded={xrOpen}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100"
+            className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-stone-200 bg-stone-50 px-2 py-1 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100"
             title="WebXR browser capability smoke check (VR session planned for v0.7.0)"
           >
             <Glasses className="h-3.5 w-3.5 text-stone-600" />
@@ -201,7 +327,7 @@ export function TopToolbar() {
         <button
           type="button"
           onClick={handlePresent}
-          className="inline-flex items-center gap-1.5 rounded-md bg-stone-900 px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-stone-800"
+          className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-stone-900 px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-stone-800"
         >
           <Maximize2 className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Present</span>

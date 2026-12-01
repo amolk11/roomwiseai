@@ -9,7 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- Future milestones (`v0.2.0` Interactive Interior Editor onward) remain `planned`.
+- Future milestones (`v0.3.0` Dynamic Room Geometry onward) remain `planned`.
+
+---
+
+## [0.2.0] - 2026-12-01
+
+### Added
+- **Placement Semantics & Extended Catalog (`src/catalog/furnitureCatalog.ts`)**: Classified all 13 bundled items by `placementType` (`floor`, `surface`, `wall`, `ceiling`), allowed transformations (`translateXZ`, `rotateY`, `duplicate`, `remove`), bounding footprints, search tags, and `13` offline `320×240` rendered studio PNG thumbnails (`487.4 KB` total).
+- **Support-Parent Attachment Links (`src/domain/defaultBedroom.ts`)**: Linked bedside lamps and study desk books to their supporting floor furniture via `supportId` for atomic rigid-body transformations, duplication context, and deletion cleanup.
+- **Canonical Geometry & Boundary Validation (`src/geometry/bounds.ts`)**: Added `normalizeAngleRad`, `normalizeYawDeg`, `radToYawDeg`, `yawDegToRad`, `snapValue`, `getWorldFootprintCorners`, `getWorldFootprintBounds`, `getValidCenterInterval`, `validateAndResolvePlacement` (snap-before-clamp/reject), `findInitialPlacementPosition`, and `findDuplicatePlacementPosition`.
+- **Transactional Command Pipeline (`src/commands/`)**: Added bounded `CommandHistory` (capacity `100`) and atomic reversible commands (`AddFurnitureCommand`, `RemoveFurnitureCommand`, `DuplicateFurnitureCommand`, `TransformFurnitureCommand`, `RestoreDefaultRoomCommand`) shared across toolbar/gizmo/inspector/keyboard actions.
+- **3D Interactive Editing Gizmos (`src/scene/useFurnitureDrag.ts`, `EditGizmoOverlay.tsx`)**: Added `Select` (`Q`), `Move` (`W` — floor pad + directional arrows), and `Rotate` (`E` — compass ring + yaw badge) gizmos with `OrbitControls` lock during drag, `0.10 m / 15°` grid/angle snapping toggle, `Esc`/blur/cancel safety, and dynamic `ContactShadows` refresh on commit.
+- **Searchable Catalog, Numeric Inspector, Shortcuts & Persistence (`src/components/`, `src/services/localPersistence.ts`)**: Added tabbed `Inventory` / searchable `Catalog`, editable `X (m)` / `Z (m)` / `Yaw (°)` inputs with explicit non-floor restriction notices, keyboard shortcuts (`Ctrl+Z`, `Ctrl+Y`/`Ctrl+Shift+Z`, `Ctrl+D`, `Delete`/`Backspace`, `Escape`, `Q`, `W`, `E`, `F`), debounced Zod-validated `localStorage` autosave (`roomwise-ai:project:v1`), and confirmation-gated `RestoreDefaultRoom`.
+- **Test & Evidence Suite**: Expanded unit/component suite (`38` Vitest tests across `7` files) and added Playwright `interior-editor.spec.ts` capturing `20` visual evidence screenshots in `evidence/v0.2.0/`.
+
+### Fixed (Pre-Release Hardening)
+- Protected incompatible future-schema `localStorage` payloads via `autosaveProtected` so subsequent in-session edits never clobber newer schema data until an explicit `Restore Default Bedroom`.
+- Added `pagehide` and `visibilitychange` save-flush listeners alongside `beforeunload` so immediate browser refreshes after a committed edit persist deterministically.
+- Added exact child transform snapshot restoration inside `TransformFurnitureCommand.undo` to eliminate floating-point drift across repeated parent-child rotations.
+- Updated `LightingRig.tsx` to track dynamic `table_lamp` positions and bake `<ContactShadows frames={2}>` cleanly on state commits.
+
+### Changed
+- Adjusted `TopToolbar.tsx` responsive breakpoints (`2xl:` for extended badge text) so `1280×720` laptop layouts keep generous control separation without wrapping or overlap.
 
 ---
 

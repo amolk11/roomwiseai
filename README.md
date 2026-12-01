@@ -2,15 +2,15 @@
 
 **RoomWise AI** is a browser-native, AI-powered 3D interior design, spatial optimization, and WebXR virtual reality studio developed as a B.Tech Robotics and Artificial Intelligence academic engineering project.
 
-> **Current Status**: **`v0.1.0` High-Fidelity Visual Foundation** (`accepted` on `main`). See [`ROADMAP.md`](./ROADMAP.md) for upcoming releases (next: `v0.2.0` Interactive Interior Editor).
+> **Current Status**: **`v0.2.0` Interactive Interior Editor** (`accepted` on `main`, tag `v0.2.0`). See [`ROADMAP.md`](./ROADMAP.md) for upcoming milestones (next: `v0.3.0` Dynamic Room Geometry).
 
 ---
 
-## Implemented in v0.1.0
+## Implemented Through v0.2.0
 
-- **Photorealistic Modern Oak Bedroom (`4.8 m × 4.2 m × 2.8 m`)**: Bundled CC0/CC-BY/FAL `.glb` furniture and decor, PBR oak plank flooring, matte plaster walls with physical window/door cutouts, and warm natural lighting with soft & contact shadows.
-- **Interactive Camera & Wall Cutaway**: Smooth orbit/pan/zoom, `Dollhouse` (camera-facing automatic wall cutaway), orthographic `Top-Down` floor plan, and interior `Room View`, plus `Fit Room`, `Reset`, and click-to-focus object inspection.
-- **Studio Interface & Presentation Mode**: Collapsible scene inventory and contextual inspector with real-world meter coordinates and license provenance, graphics quality profiles (`Performance`, `Balanced`, `High Quality`), fullscreen presentation mode, and read-only WebXR capability probe.
+- **Photorealistic Modern Oak Bedroom (`4.8 m × 4.2 m × 2.8 m`)**: Bundled CC0/CC-BY/FAL `.glb` furniture and decor (`15` GLBs, `5` PBR textures, `1` HDRI, `13` rendered catalog PNG thumbnails; `11.30 MB` total payload), warm lighting with soft shadows, and dynamic `ContactShadows`.
+- **Interactive Interior Editor (`v0.2.0`)**: Searchable/filterable Furniture Catalog (`Select`/`Move`/`Rotate` gizmos, `0.10 m / 15°` snapping toggle, boundary validation), editable `X / Z / Yaw` inspector inputs, Duplicate/Delete/Focus, rigid parent-child `supportId` transfers, bounded `100`-entry Undo/Redo `CommandHistory`, keyboard shortcuts, and debounced Zod-validated `localStorage` autosave + `Restore Default Room`.
+- **Interactive Camera & Wall Cutaway**: Smooth orbit/pan/zoom (`OrbitControls` disabled cleanly during gizmo drag), `Dollhouse` automatic wall cutaway, orthographic `Top-Down` floor plan, interior `Room View`, `Fit Room`, `Reset`, fullscreen `Presentation Mode`, graphics quality profiles, and WebXR smoke check.
 
 ---
 
@@ -59,3 +59,5 @@ npm run test:e2e    # Playwright headless browser & screenshot suite
 - [ADR-001: Browser-Native Architecture](./docs/decisions/ADR-001-browser-native-architecture.md)
 - [v0.1.0 Release Tracking](./docs/releases/v0.1.0.md)
 - [v0.1.0 Verification Report](./evidence/v0.1.0/verification-report.md)
+- [v0.2.0 Release Tracking](./docs/releases/v0.2.0.md)
+- [v0.2.0 Verification Report](./evidence/v0.2.0/verification-report.md)

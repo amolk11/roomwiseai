@@ -21,6 +21,7 @@ export function CameraController() {
   const dimensions = useStudioStore((s) => s.project.dimensions);
   const furniture = useStudioStore((s) => s.project.furniture);
   const viewMode = useStudioStore((s) => s.viewMode);
+  const isTransforming = useStudioStore((s) => s.isTransforming);
   const cameraAction = useStudioStore((s) => s.cameraAction);
   const setWallVisibility = useStudioStore((s) => s.setWallVisibility);
   const setMetrics = useStudioStore((s) => s.setMetrics);
@@ -208,6 +209,7 @@ export function CameraController() {
         ref={controlsRef}
         key={isTopDown ? 'ortho-controls' : 'persp-controls'}
         makeDefault
+        enabled={!isTransforming}
         enableDamping
         dampingFactor={0.08}
         enableRotate={!isTopDown}

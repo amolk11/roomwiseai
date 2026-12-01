@@ -6,6 +6,12 @@ export type ViewMode = 'dollhouse' | 'top-down' | 'room';
 
 export type QualityProfile = 'performance' | 'balanced' | 'high';
 
+export type EditMode = 'select' | 'move' | 'rotate';
+
+export type PlacementType = 'floor' | 'surface' | 'wall' | 'ceiling' | 'fixed';
+
+export type SaveStatus = 'idle' | 'saving' | 'saved' | 'restored' | 'error';
+
 export type FurnitureCategory =
   | 'bed'
   | 'storage'
@@ -40,6 +46,7 @@ export interface FurnitureInstance {
   position: [number, number, number];
   rotationY: number; // radians
   scale: [number, number, number];
+  supportId?: string;
   attachedWall?: WallOrientation;
   ceilingMounted?: boolean;
 }
@@ -54,16 +61,38 @@ export interface ProjectDocument {
   furniture: FurnitureInstance[];
 }
 
+export interface AllowedTransformations {
+  translateXZ: boolean;
+  rotateY: boolean;
+  duplicate: boolean;
+  remove: boolean;
+}
+
+export interface FootprintMetadata {
+  shape: 'rectangle';
+  halfWidth: number;
+  halfDepth: number;
+  centerOffset: [number, number];
+}
+
 export interface CatalogItem {
   id: string;
   name: string;
   category: FurnitureCategory;
+  description: string;
+  tags: string[];
   modelPath: string;
+  thumbnailPath: string;
   dimensions: {
     width: number;
     depth: number;
     height: number;
   };
+  pivotOffset: [number, number, number];
+  orientationOffsetY: number;
+  placementType: PlacementType;
+  allowedTransformations: AllowedTransformations;
+  footprint: FootprintMetadata;
   materialSummary: string;
   author: string;
   license: string;

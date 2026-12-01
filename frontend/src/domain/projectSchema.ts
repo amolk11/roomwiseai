@@ -1,43 +1,50 @@
 import { z } from 'zod';
 import type { ProjectDocument } from '../types/room';
 
+export const CURRENT_PROJECT_SCHEMA_VERSION = '1.0.0' as const;
+
 export const WallOrientationSchema = z.enum(['west', 'south', 'east', 'north']);
 export const OpeningKindSchema = z.enum(['door', 'window']);
 
 export const RoomDimensionsSchema = z.object({
-  width: z.number().min(2).max(20),
-  length: z.number().min(2).max(20),
-  height: z.number().min(2).max(6),
-  wallThickness: z.number().min(0.05).max(0.6),
-  floorThickness: z.number().min(0.05).max(0.5),
+  width: z.number().finite().min(2).max(20),
+  length: z.number().finite().min(2).max(20),
+  height: z.number().finite().min(2).max(6),
+  wallThickness: z.number().finite().min(0.05).max(0.6),
+  floorThickness: z.number().finite().min(0.05).max(0.5),
 });
 
 export const RoomOpeningSchema = z.object({
   id: z.string().min(1),
   kind: OpeningKindSchema,
   wall: WallOrientationSchema,
-  normalizedPosition: z.number().min(0.05).max(0.95),
-  width: z.number().positive(),
-  height: z.number().positive(),
-  sillHeight: z.number().min(0),
+  normalizedPosition: z.number().finite().min(0.05).max(0.95),
+  width: z.number().finite().positive(),
+  height: z.number().finite().positive(),
+  sillHeight: z.number().finite().min(0),
   label: z.string().min(1),
 });
 
-export const Vec3Schema = z.tuple([z.number(), z.number(), z.number()]);
+export const Vec3Schema = z.tuple([
+  z.number().finite(),
+  z.number().finite(),
+  z.number().finite(),
+]);
 
 export const FurnitureInstanceSchema = z.object({
   id: z.string().min(1),
   catalogId: z.string().min(1),
   label: z.string().min(1),
   position: Vec3Schema,
-  rotationY: z.number(),
+  rotationY: z.number().finite(),
   scale: Vec3Schema,
+  supportId: z.string().min(1).optional(),
   attachedWall: WallOrientationSchema.optional(),
   ceilingMounted: z.boolean().optional(),
 });
 
 export const ProjectDocumentSchema = z.object({
-  schemaVersion: z.literal('1.0.0'),
+  schemaVersion: z.literal(CURRENT_PROJECT_SCHEMA_VERSION),
   id: z.string().min(1),
   name: z.string().min(1),
   roomType: z.literal('bedroom'),
@@ -48,4 +55,17 @@ export const ProjectDocumentSchema = z.object({
 
 export function validateProjectDocument(input: unknown): ProjectDocument {
   return ProjectDocumentSchema.parse(input);
+}
+
+export function cloneProjectDocument(doc: ProjectDocument): ProjectDocument {
+  return {
+    ...doc,
+    dimensions: { ...doc.dimensions },
+    openings: doc.openings.map((o) => ({ ...o })),
+    furniture: doc.furniture.map((f) => ({
+      ...f,
+      position: [...f.position] as [number, number, number],
+      scale: [...f.scale] as [number, number, number],
+    })),
+  };
 }

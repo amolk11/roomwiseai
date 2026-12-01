@@ -75,6 +75,7 @@ export const DEFAULT_BEDROOM_PROJECT: ProjectDocument = validateProjectDocument(
       position: [0.31, 0.551, 0.66],
       rotationY: Math.PI / 2,
       scale: [1, 1, 1],
+      supportId: 'nightstand-south-01',
     },
     {
       id: 'lamp-bedside-02',
@@ -83,6 +84,7 @@ export const DEFAULT_BEDROOM_PROJECT: ProjectDocument = validateProjectDocument(
       position: [0.31, 0.551, 3.18],
       rotationY: Math.PI / 2,
       scale: [1, 1, 1],
+      supportId: 'nightstand-north-02',
     },
     {
       id: 'wardrobe-north-01',
@@ -115,6 +117,7 @@ export const DEFAULT_BEDROOM_PROJECT: ProjectDocument = validateProjectDocument(
       position: [3.58, 0.72, 3.88],
       rotationY: 0.18,
       scale: [0.85, 0.85, 0.85],
+      supportId: 'desk-study-01',
     },
     {
       id: 'armchair-lounge-01',
