@@ -31,6 +31,8 @@ export const FURNITURE_CATALOG: Record<string, CatalogItem> = {
     placementType: 'floor',
     allowedTransformations: makeAllowed('floor'),
     footprint: makeFootprint(1.89, 2.17),
+    localFront: [0, 1], // Foot faces +Z; headboard faces -Z (verified from queen_bed.glb)
+    accessProfile: 'bed',
     materialSummary: 'Warm linen upholstery, quilted duvet & twin pillows',
     author: 'fabbyone (modified by Emmanuel Puybaret / eTeks)',
     license: 'CC-BY 3.0',
@@ -71,6 +73,8 @@ export const FURNITURE_CATALOG: Record<string, CatalogItem> = {
     placementType: 'floor',
     allowedTransformations: makeAllowed('floor'),
     footprint: makeFootprint(1.74, 0.6),
+    localFront: [0, 1], // Doors & mirror open toward +Z (verified from wardrobe.glb)
+    accessProfile: 'wardrobe',
     materialSummary: 'Warm matte lacquer cabinet, brushed steel pulls & frosted glass panel',
     author: 'Blend Swap #93840 Contributor',
     license: 'CC-BY 3.0',
@@ -91,6 +95,20 @@ export const FURNITURE_CATALOG: Record<string, CatalogItem> = {
     placementType: 'floor',
     allowedTransformations: makeAllowed('floor'),
     footprint: makeFootprint(1.2, 0.6),
+    localFront: [0, -1], // Working edge faces -Z; solid back panel at +Z (verified from study_desk.glb)
+    accessProfile: 'desk',
+    deskClearance: {
+      frontDirection: [0, -1],
+      undersideHeight: 0.7,
+      kneeOpeningSpanX: [-0.56, 0.15],
+      kneeOpeningDepth: 0.48,
+      solidSubVolumes: [
+        { label: 'Desktop', minX: -0.6, maxX: 0.6, minY: 0.7, maxY: 0.72, minZ: -0.3, maxZ: 0.3 },
+        { label: 'Right Drawer Pedestal', minX: 0.15, maxX: 0.6, minY: 0, maxY: 0.7, minZ: -0.26, maxZ: 0.28 },
+        { label: 'Left End Panel', minX: -0.6, maxX: -0.56, minY: 0, maxY: 0.7, minZ: -0.26, maxZ: 0.26 },
+        { label: 'Back Panel', minX: -0.6, maxX: 0.6, minY: 0, maxY: 0.7, minZ: 0.24, maxZ: 0.29 },
+      ],
+    },
     materialSummary: 'Warm wood desktop with clean minimalist frame',
     author: 'hilux (Blend Swap #68337)',
     license: 'CC-BY 3.0',
@@ -111,6 +129,9 @@ export const FURNITURE_CATALOG: Record<string, CatalogItem> = {
     placementType: 'floor',
     allowedTransformations: makeAllowed('floor'),
     footprint: makeFootprint(0.43, 0.58),
+    localFront: [0, 1], // Backrest at -Z; seat faces +Z (verified from study_chair.glb)
+    accessProfile: 'chair',
+    seatHeight: 0.45,
     materialSummary: 'Upholstered seat & solid timber legs',
     author: 'James Ray Cock (Poly Haven)',
     license: 'CC0 1.0',
@@ -131,6 +152,9 @@ export const FURNITURE_CATALOG: Record<string, CatalogItem> = {
     placementType: 'floor',
     allowedTransformations: makeAllowed('floor'),
     footprint: makeFootprint(0.82, 0.99),
+    localFront: [0, 1], // Backrest at -Z; open seat faces +Z (verified from accent_armchair.glb)
+    accessProfile: 'armchair',
+    seatHeight: 0.46,
     materialSummary: 'Cognac leather upholstery with sculpted timber frame',
     author: 'Vibrant Nordic (Poly Haven)',
     license: 'CC0 1.0',
@@ -151,6 +175,8 @@ export const FURNITURE_CATALOG: Record<string, CatalogItem> = {
     placementType: 'floor',
     allowedTransformations: makeAllowed('floor'),
     footprint: makeFootprint(1.6, 2.25),
+    isFloorCover: true,
+    accessProfile: 'none',
     materialSummary: 'Low-pile woven geometric textile',
     author: 'Sweet Home 3D Contributors',
     license: 'Free Art License 1.3',

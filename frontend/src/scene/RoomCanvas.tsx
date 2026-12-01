@@ -9,6 +9,7 @@ import { FurnitureItemMesh } from './FurnitureItemMesh';
 import { LightingRig } from './LightingRig';
 import { QUALITY_PROFILES } from './qualityConfig';
 import { RoomDimensionsOverlay } from './RoomDimensionsOverlay';
+import { SpatialAnalysisOverlay } from './SpatialAnalysisOverlay';
 
 function SceneLoadingOverlay() {
   const { active, progress, errors } = useProgress();
@@ -121,6 +122,7 @@ export function RoomCanvas() {
         <Suspense fallback={null}>
           <LightingRig />
           <BedroomArchitecture />
+          <SpatialAnalysisOverlay />
           <RoomDimensionsOverlay />
           <group name="bedroom-furniture">
             {furniture.map((item) => (

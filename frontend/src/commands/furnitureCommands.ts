@@ -1,11 +1,12 @@
-import { FURNITURE_CATALOG, getCatalogItem } from '../catalog/furnitureCatalog';
+import { getCatalogItem } from '../catalog/furnitureCatalog';
 import { cloneProjectDocument } from '../domain/projectSchema';
 import {
-  findDuplicatePlacementPosition,
   getCatalogFootprint,
   normalizeAngleRad,
   validateAndResolvePlacement,
 } from '../geometry/bounds';
+import { validateProposedStateAgainstLegacyConflicts } from '../spatial/analyzeRoom';
+import { findSpatialDuplicatePlacementPosition } from '../spatial/placementSearch';
 import type { FurnitureInstance, ProjectDocument } from '../types/room';
 import type { CommandResult, EditorCommand } from './types';
 
@@ -107,6 +108,19 @@ export class AddFurnitureCommand implements EditorCommand {
       rotationY: check.rotationY,
       scale: [...this.instance.scale],
     });
+
+    const spatialCheck = validateProposedStateAgainstLegacyConflicts({
+      beforeProject: project,
+      afterProject: next,
+    });
+    if (!spatialCheck.ok) {
+      return {
+        ok: false,
+        error: spatialCheck.error ?? 'Item collides with existing room furniture.',
+        nextProject: project,
+      };
+    }
+
     return { ok: true, nextProject: next, nextSelectionId: this.instance.id };
   }
 
@@ -208,12 +222,10 @@ export class DuplicateFurnitureCommand implements EditorCommand {
     }
 
     if (this.createdItems.length === 0) {
-      const placement = findDuplicatePlacementPosition(
-        project.dimensions,
+      const placement = findSpatialDuplicatePlacementPosition(
+        project,
         source,
         cat,
-        project.furniture,
-        FURNITURE_CATALOG,
       );
       if (!placement.valid) {
         return {
@@ -416,6 +428,20 @@ export class TransformFurnitureCommand implements EditorCommand {
     next.furniture = transformAttachedChildren(next.furniture, current, updatedParent).map(
       (item) => (item.id === current.id ? updatedParent : item),
     );
+
+    if (validate) {
+      const spatialCheck = validateProposedStateAgainstLegacyConflicts({
+        beforeProject: project,
+        afterProject: next,
+      });
+      if (!spatialCheck.ok) {
+        return {
+          ok: false,
+          error: spatialCheck.error ?? 'Placement collides with existing furniture.',
+          nextProject: project,
+        };
+      }
+    }
 
     return { ok: true, nextProject: next, nextSelectionId: current.id };
   }

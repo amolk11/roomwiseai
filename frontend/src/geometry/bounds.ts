@@ -70,6 +70,24 @@ export function snapValue(value: number, step: number): number {
 }
 
 /**
+ * Canonical Three.js +Y rotation transform mapping local (lx, lz) around pivot (posX, posZ)
+ * to world [X, Z] coordinates:
+ *   xWorld = posX + lx * cos(theta) + lz * sin(theta)
+ *   zWorld = posZ - lx * sin(theta) + lz * cos(theta)
+ */
+export function localXZToWorld(
+  lx: number,
+  lz: number,
+  posX: number,
+  posZ: number,
+  rotationY: number,
+): [number, number] {
+  const cos = Math.cos(rotationY);
+  const sin = Math.sin(rotationY);
+  return [posX + lx * cos + lz * sin, posZ - lx * sin + lz * cos];
+}
+
+/**
  * Computes the 4 world-space XZ corners of a rectangular footprint rotated by Three.js rotationY
  * around the instance pivot (posX, posZ), supporting centered and non-centered footprint offsets.
  */
@@ -84,9 +102,6 @@ export function getWorldFootprintCorners(
   const ox = footprint.centerOffset?.[0] ?? 0;
   const oz = footprint.centerOffset?.[1] ?? 0;
 
-  const cos = Math.cos(rotationY);
-  const sin = Math.sin(rotationY);
-
   const localCorners: [number, number][] = [
     [ox - hw, oz - hd],
     [ox + hw, oz - hd],
@@ -94,11 +109,7 @@ export function getWorldFootprintCorners(
     [ox - hw, oz + hd],
   ];
 
-  // Three.js +Y rotation matrix maps local (lx, lz) -> (lx*cos + lz*sin, -lx*sin + lz*cos)
-  return localCorners.map(([lx, lz]) => [
-    posX + lx * cos + lz * sin,
-    posZ - lx * sin + lz * cos,
-  ]);
+  return localCorners.map(([lx, lz]) => localXZToWorld(lx, lz, posX, posZ, rotationY));
 }
 
 /** Computes world AABB bounds of the rotated footprint relative to an arbitrary pivot. */

@@ -123,7 +123,12 @@ test.describe('RoomWise AI v0.2.0 Interactive Interior Editor', () => {
     expect(movedX !== initialX || movedZ !== initialZ).toBe(true);
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '07-after-gizmo-drag-move.png') });
 
-    // 7. Rotate Mode & Pointer Drag Rotation
+    // 7. Rotate Mode & Pointer Drag Rotation (ensure open floor clearance around 360-degree swing)
+    await xInput.fill('3.20');
+    await xInput.press('Enter');
+    await zInput.fill('2.00');
+    await zInput.press('Enter');
+    await page.waitForTimeout(300);
     await page.getByRole('button', { name: 'Rotate', exact: true }).click();
     await page.waitForTimeout(400);
     const yawInput = page.getByLabel('Yaw Rotation (deg)');
@@ -189,7 +194,7 @@ test.describe('RoomWise AI v0.2.0 Interactive Interior Editor', () => {
     await expect(inventoryRows).toHaveCount(18);
     await page.getByRole('button', { name: /Bedside Table \(South\)/i }).click();
     await page.waitForTimeout(500);
-    await page.getByLabel('Position Z (m)').fill('0.90');
+    await page.getByLabel('Position Z (m)').fill('0.50');
     await page.getByLabel('Position Z (m)').press('Enter');
     await page.waitForTimeout(600);
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '11-duplicate-and-parent-child.png') });
@@ -201,7 +206,7 @@ test.describe('RoomWise AI v0.2.0 Interactive Interior Editor', () => {
     await expect(page.getByRole('button', { name: /Duplicate/i })).toBeDisabled();
     await expect(page.getByRole('button', { name: /Delete/i })).toBeDisabled();
     // Bedside Lamp (South) Z moved rigidly along with Bedside Table (South)!
-    expect(await page.getByLabel('Position Z (m)').inputValue()).toBe('0.90');
+    expect(await page.getByLabel('Position Z (m)').inputValue()).toBe('0.50');
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '12-nonfloor-restriction-notice.png') });
 
     // 13. Delete added duplicate and Undo Delete via Ctrl+Z

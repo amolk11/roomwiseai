@@ -22,6 +22,7 @@ export function EditGizmoOverlay({
   const snapEnabled = useStudioStore((s) => s.snapEnabled);
   const isTransforming = useStudioStore((s) => s.isTransforming);
   const transientTransform = useStudioStore((s) => s.transientTransform);
+  const dragPreviewSpatial = useStudioStore((s) => s.dragPreviewSpatial);
   const isPresentationMode = useStudioStore((s) => s.isPresentationMode);
 
   const catalogItem = getCatalogItem(instance.catalogId);
@@ -38,6 +39,12 @@ export function EditGizmoOverlay({
   const d = catalogItem.dimensions.depth * instance.scale[2];
   const radius = Math.max(w, d) * 0.56 + 0.14;
   const arrowDist = Math.max(w, d) * 0.5 + 0.22;
+
+  const hasCollision = Boolean(isTransforming && dragPreviewSpatial?.blocking);
+  const hasDoorWarn = Boolean(
+    isTransforming && !hasCollision && (dragPreviewSpatial?.doorConflictIds.length ?? 0) > 0,
+  );
+  const padColor = hasCollision ? '#dc2626' : hasDoorWarn ? '#f59e0b' : '#d97706';
 
   return (
     <group position={[displayPos[0], 0.028, displayPos[2]]} rotation={[0, displayRotY, 0]}>
@@ -56,9 +63,9 @@ export function EditGizmoOverlay({
           >
             <planeGeometry args={[w + 0.16, d + 0.16]} />
             <meshBasicMaterial
-              color="#d97706"
+              color={padColor}
               transparent
-              opacity={isTransforming ? 0.24 : 0.14}
+              opacity={hasCollision ? 0.3 : isTransforming ? 0.24 : 0.14}
               depthWrite={false}
             />
           </mesh>
@@ -118,19 +125,40 @@ export function EditGizmoOverlay({
 
       {isTransforming && (
         <Html position={[0, 0.95, 0]} center style={{ pointerEvents: 'none' }}>
-          <div className="whitespace-nowrap rounded-md border border-stone-700/40 bg-stone-900/90 px-2 py-1 text-[11px] font-medium text-white shadow-md tabular-nums">
-            {editMode === 'move' ? (
-              <>
-                {displayPos[0].toFixed(2)} m, {displayPos[2].toFixed(2)} m
-                {snapEnabled ? ' · Snap' : ''}
-                {transientTransform?.wasClamped ? ' · Wall Limit' : ''}
-              </>
-            ) : (
-              <>
-                {Math.round(radToYawDeg(displayRotY))}°
-                {snapEnabled ? ' · 15° Snap' : ''}
-                {transientTransform?.wasClamped ? ' · Clamped' : ''}
-              </>
+          <div className="flex flex-col items-center gap-1">
+            <div
+              className={`whitespace-nowrap rounded-md border px-2 py-1 text-[11px] font-medium text-white shadow-md tabular-nums ${
+                hasCollision
+                  ? 'border-red-300/40 bg-red-800/95'
+                  : 'border-stone-700/40 bg-stone-900/90'
+              }`}
+            >
+              {editMode === 'move' ? (
+                <>
+                  {displayPos[0].toFixed(2)} m, {displayPos[2].toFixed(2)} m
+                  {snapEnabled ? ' · Snap' : ''}
+                  {transientTransform?.wasClamped ? ' · Wall Limit' : ''}
+                </>
+              ) : (
+                <>
+                  {Math.round(radToYawDeg(displayRotY))}°
+                  {snapEnabled ? ' · 15° Snap' : ''}
+                  {transientTransform?.wasClamped ? ' · Clamped' : ''}
+                </>
+              )}
+            </div>
+            {dragPreviewSpatial?.message && (
+              <div
+                className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[10px] font-medium text-white shadow-sm ${
+                  hasCollision
+                    ? 'bg-red-700/95'
+                    : hasDoorWarn
+                      ? 'bg-amber-700/95'
+                      : 'bg-emerald-700/95'
+                }`}
+              >
+                {dragPreviewSpatial.message}
+              </div>
             )}
           </div>
         </Html>
