@@ -43,7 +43,7 @@ export function loadLocalProject(storageOverride?: Storage): LoadProjectResult {
     };
   }
 
-  let raw: string | null = null;
+  let raw: string | null;
   try {
     raw = storage.getItem(LOCAL_PROJECT_STORAGE_KEY);
   } catch {

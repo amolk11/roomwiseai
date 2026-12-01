@@ -1,4 +1,4 @@
-import { getCatalogItem } from '../catalog/furnitureCatalog';
+import { FURNITURE_CATALOG, getCatalogItem } from '../catalog/furnitureCatalog';
 import { cloneProjectDocument } from '../domain/projectSchema';
 import {
   findDuplicatePlacementPosition,
@@ -213,11 +213,7 @@ export class DuplicateFurnitureCommand implements EditorCommand {
         source,
         cat,
         project.furniture,
-        Object.fromEntries(
-          project.furniture
-            .map((f) => [f.catalogId, getCatalogItem(f.catalogId)])
-            .filter((e): e is [string, NonNullable<typeof e[1]>] => Boolean(e[1])),
-        ),
+        FURNITURE_CATALOG,
       );
       if (!placement.valid) {
         return {

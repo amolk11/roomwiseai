@@ -8,6 +8,7 @@ export function LightingRig() {
   const qualityProfile = useStudioStore((s) => s.qualityProfile);
   const viewMode = useStudioStore((s) => s.viewMode);
   const dimensions = useStudioStore((s) => s.project.dimensions);
+  const shadowRefreshNonce = useStudioStore((s) => s.shadowRefreshNonce);
   const quality = QUALITY_PROFILES[qualityProfile];
 
   const cx = dimensions.width * 0.5;
@@ -78,6 +79,7 @@ export function LightingRig() {
 
       {quality.contactShadows && (
         <ContactShadows
+          key={`contact-shadows-${qualityProfile}-${shadowRefreshNonce}`}
           position={[cx, 0.0015, cz]}
           opacity={0.3}
           scale={7.2}
