@@ -52,7 +52,9 @@ test.describe('RoomWise AI v0.2.0 Interactive Interior Editor', () => {
     await page.goto('/');
     await waitForSceneReady(page);
 
-    const inventoryRows = page.locator('aside[aria-label="Room Inventory and Catalog"] ul > li');
+    const inventoryRows = page.locator(
+      'aside[aria-label="Room Inventory and Catalog"] ul[aria-label="Furniture list"] > li',
+    );
     await expect(page.getByText('Modern Oak Bedroom')).toBeVisible();
     await expect(inventoryRows).toHaveCount(16);
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '01-default-loaded-room.png') });
@@ -128,14 +130,14 @@ test.describe('RoomWise AI v0.2.0 Interactive Interior Editor', () => {
     const initialYaw = await yawInput.inputValue();
 
     await page.getByRole('button', { name: /Focus/i }).click();
-    await page.waitForTimeout(1100);
+    await page.waitForTimeout(1500);
     if (box) {
-      const startX = box.x + box.width * 0.53;
-      const startY = box.y + box.height * 0.53;
+      const startX = box.x + box.width * 0.505;
+      const startY = box.y + box.height * 0.51;
       await page.mouse.move(startX, startY);
       await page.mouse.down();
-      await page.mouse.move(startX - 160, startY + 95, { steps: 8 });
-      await page.waitForTimeout(250);
+      await page.mouse.move(startX - 180, startY + 110, { steps: 10 });
+      await page.waitForTimeout(300);
       await page.mouse.up();
     }
     await page.waitForTimeout(700);
@@ -297,7 +299,9 @@ test.describe('RoomWise AI v0.2.0 Interactive Interior Editor', () => {
     }, futureRaw);
     await page.goto('/');
     await waitForSceneReady(page);
-    const inventoryRows = page.locator('aside[aria-label="Room Inventory and Catalog"] ul > li');
+    const inventoryRows = page.locator(
+      'aside[aria-label="Room Inventory and Catalog"] ul[aria-label="Furniture list"] > li',
+    );
     await expect(inventoryRows).toHaveCount(16);
     await expect(page.getByText('Modern Oak Bedroom')).toBeVisible();
 
