@@ -63,7 +63,6 @@ describe('Transactional Command Integration & Legacy Repair Policy', () => {
   it('allows repairing pre-existing legacy overlaps step by step while blocking new or worsened overlaps', () => {
     // Construct a saved legacy room where Armchair overlaps Potted Plant cleanly away from desk/chair
     const legacy = cloneProjectDocument(DEFAULT_BEDROOM_PROJECT);
-    legacy.furniture.find((f) => f.id === 'wardrobe-north-01')!.position[0] = 1.36;
     const arm = legacy.furniture.find((f) => f.id === 'armchair-lounge-01')!;
     arm.position = [3.95, 0, 3.0]; // overlaps plant at [4.38, 0, 3.74] without hitting desk/chair
     arm.rotationY = 0;

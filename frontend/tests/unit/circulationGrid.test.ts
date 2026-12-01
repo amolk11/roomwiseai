@@ -170,7 +170,7 @@ describe('Occupancy Grid & Multi-Door BFS Circulation Engine', () => {
     expect(trapCirc.unreachableFurnitureZoneIds).toContain('cz-trapped-chair-armchair-front');
   });
 
-  it('returns null circulation metrics honestly for rooms without doors', () => {
+  it('returns null circulation metrics honestly for rooms without doors and zero walkable floor rooms', () => {
     const doc = cloneProjectDocument(DEFAULT_BEDROOM_PROJECT);
     doc.openings = doc.openings.filter((o) => o.kind !== 'door');
     const { obbMap } = detectAllFurnitureCollisions(doc.furniture);
@@ -178,5 +178,50 @@ describe('Occupancy Grid & Multi-Door BFS Circulation Engine', () => {
     expect(circ.available).toBe(false);
     expect(circ.accessibleWalkableRatio).toBeNull();
     expect(circ.accessibleFreeFloorRatio).toBeNull();
+
+    // Tight zero-walkable room filled with obstacles leaves zero navigable cells cleanly
+    const tight = cloneProjectDocument(DEFAULT_BEDROOM_PROJECT);
+    tight.dimensions.width = 2.4;
+    tight.dimensions.length = 2.4;
+    tight.furniture = [
+      {
+        id: 'fill-1',
+        catalogId: 'queen_bed',
+        label: 'Giant Fill',
+        position: [1.2, 0, 1.2],
+        rotationY: 0,
+        scale: [1.2, 1, 1.05],
+      },
+    ];
+    const { obbMap: tightMap } = detectAllFurnitureCollisions(tight.furniture);
+    const zeroCirc = analyzeRoomCirculation(tight, tightMap, []);
+    expect(zeroCirc.available).toBe(false);
+    expect(zeroCirc.walkableFloorAreaEstimateM2).toBe(0);
+    expect(zeroCirc.accessibleWalkableRatio).toBeNull();
+    expect(zeroCirc.accessibleFreeFloorRatio).toBeNull();
+    expect(zeroCirc.occupiedFloorAreaEstimateM2).toBeLessThanOrEqual(zeroCirc.totalFloorAreaM2);
+    expect(zeroCirc.walkableFloorAreaEstimateM2).toBeLessThanOrEqual(
+      zeroCirc.freeFloorAreaEstimateM2,
+    );
+
+    // `computePaths: false` must compute identical occupancy, door connectivity, and zone reachability
+    const zones = evaluateFurnitureClearanceZones(DEFAULT_BEDROOM_PROJECT, obbMap);
+    const withPaths = analyzeRoomCirculation(DEFAULT_BEDROOM_PROJECT, obbMap, zones, undefined, {
+      computePaths: true,
+    });
+    const withoutPaths = analyzeRoomCirculation(DEFAULT_BEDROOM_PROJECT, obbMap, zones, undefined, {
+      computePaths: false,
+    });
+    expect(withoutPaths.accessibleWalkableRatio).toBe(withPaths.accessibleWalkableRatio);
+    expect(withoutPaths.reachableFurnitureZoneIds).toEqual(withPaths.reachableFurnitureZoneIds);
+    expect(withoutPaths.sampledPaths).toHaveLength(0);
+    // All 4-connected path consecutive points must step orthogonally (deltaX == 0 XOR deltaZ == 0)
+    for (const sp of withPaths.sampledPaths) {
+      for (let i = 1; i < sp.points.length; i++) {
+        const dx = Math.abs(sp.points[i]![0] - sp.points[i - 1]![0]);
+        const dz = Math.abs(sp.points[i]![1] - sp.points[i - 1]![1]);
+        expect((dx < 1e-4 && dz > 1e-4) || (dz < 1e-4 && dx > 1e-4)).toBe(true);
+      }
+    }
   });
 });

@@ -49,11 +49,11 @@ test.describe('RoomWise AI v0.4.0 Spatial Intelligence Engine', () => {
     await expect(page.getByRole('button', { name: /Toggle spatial analysis/i })).toBeVisible();
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '01-default-clean-studio.png') });
 
-    // 2. Open Spatial Analysis Workspace via Toolbar Analyze toggle
+    // 2. Open Spatial Analysis Workspace via Toolbar Analyze toggle -> repaired factory default is Physically Feasible!
     await page.getByRole('button', { name: /Toggle spatial analysis/i }).click();
     await page.waitForTimeout(500);
     await expect(page.getByText('Spatial Assessment')).toBeVisible();
-    await expect(page.getByText('Physical Conflict Detected')).toBeVisible();
+    await expect(page.getByText('Physically Feasible')).toBeVisible();
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '02-analysis-workspace-overview.png') });
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '03-ergonomic-scorecard.png') });
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '04-collision-footprints-overlay.png') });
@@ -85,14 +85,35 @@ test.describe('RoomWise AI v0.4.0 Spatial Intelligence Engine', () => {
     await page.waitForTimeout(900);
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '08-circulation-paths-and-focus.png') });
 
-    // 7. Repair genuine Wardrobe <-> Curtain overlap cleanly (move Double Wardrobe 0.12 m West -> 1.36 m)
+    // 7. Preserve user-saved legacy conflict (wardrobe at X=1.48 m) across load, then Restore Default Bedroom -> repaired X=1.36 m!
     await page.getByRole('tab', { name: 'Inventory' }).click();
     await page.getByRole('button', { name: /Double Wardrobe/i }).click();
-    await page.getByLabel('Position X (m)').fill('1.36');
+    await page.getByLabel('Position X (m)').fill('1.30');
     await page.getByLabel('Position X (m)').press('Enter');
+    await expect(page.getByText('Saved locally')).toBeVisible();
+    await page.evaluate(() => {
+      const raw = window.localStorage.getItem('roomwise-ai:project:v1');
+      if (!raw) throw new Error('Expected saved project in localStorage');
+      const base = JSON.parse(raw);
+      const w = base.furniture.find((f: { id: string }) => f.id === 'wardrobe-north-01');
+      if (w) w.position[0] = 1.48;
+      window.localStorage.setItem('roomwise-ai:project:v1', JSON.stringify(base));
+    });
+    await page.reload();
+    await waitForSceneReady(page);
+    await page.getByRole('button', { name: /Toggle spatial analysis/i }).click();
     await page.waitForTimeout(400);
+    // Saved legacy conflict must be preserved truthfully without automatic relocation
+    await expect(page.getByText('Physical Conflict Detected')).toBeVisible();
+
+    // Restore Default Room restores repaired factory-default (wardrobe X=1.36 m, Physically Feasible)
+    await page.getByRole('tab', { name: 'Inventory' }).click();
+    await page.getByRole('button', { name: /Restore Default Room/i }).first().click();
+    await expect(page.getByRole('dialog', { name: /Restore Default Bedroom/i })).toBeVisible();
+    await page.getByRole('button', { name: 'Restore Default', exact: true }).click();
+    await page.waitForTimeout(500);
     await page.getByRole('button', { name: 'Fit Room', exact: true }).click();
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(700);
     await page.getByRole('tab', { name: 'Analysis' }).click();
     await expect(page.getByText('Physically Feasible')).toBeVisible();
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '09-repaired-default-bedroom.png') });

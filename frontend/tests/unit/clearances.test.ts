@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BEDROOM_PROJECT } from '../../src/domain/defaultBedroom';
+import {
+  DEFAULT_BEDROOM_PROJECT,
+  LEGACY_DEFAULT_BEDROOM_CONFLICT_FIXTURE,
+} from '../../src/domain/defaultBedroom';
 import { cloneProjectDocument } from '../../src/domain/projectSchema';
 import { WALL_SIDES } from '../../src/geometry/wallFrame';
 import {
@@ -22,9 +25,20 @@ describe('Functional Clearances & Multi-Wall Opening Access', () => {
     const wardrobeFront = zones.find((z) => z.zoneType === 'wardrobe-front')!;
     expect(wardrobeFront.outwardDirection[1]).toBeCloseTo(-1, 4); // South (-Z) into room from North wall
     expect(wardrobeFront.requiredDepth).toBe(0.75);
-    // Genuine layout geometry finding: Queen Bed edge sits ~0.715m in front of Wardrobe (short of 0.75m heuristic)
-    expect(wardrobeFront.actualClearance).toBeCloseTo(0.715, 2);
+    // At repaired X=1.36m, the far-west corner sits 0.125m behind Bedside Table (North) while main span faces Queen Bed (0.715m)
+    expect(wardrobeFront.actualClearance).toBeCloseTo(0.125, 2);
     expect(wardrobeFront.satisfied).toBe(false);
+
+    // At legacy X=1.48m east of nightstand, Queen Bed is the sole front obstruction at ~0.715m
+    const { obbMap: legacyObbMap } = detectAllFurnitureCollisions(
+      LEGACY_DEFAULT_BEDROOM_CONFLICT_FIXTURE.furniture,
+    );
+    const legacyZones = evaluateFurnitureClearanceZones(
+      LEGACY_DEFAULT_BEDROOM_CONFLICT_FIXTURE,
+      legacyObbMap,
+    );
+    const legacyWardrobeFront = legacyZones.find((z) => z.zoneType === 'wardrobe-front')!;
+    expect(legacyWardrobeFront.actualClearance).toBeCloseTo(0.715, 2);
 
     const deskSeat = zones.find((z) => z.zoneType === 'desk-seat')!;
     expect(deskSeat.outwardDirection[1]).toBeCloseTo(-1, 4); // Working edge toward -Z

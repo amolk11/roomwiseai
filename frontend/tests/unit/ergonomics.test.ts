@@ -22,12 +22,28 @@ describe('Deterministic Ergonomic Scorecard & Explanations', () => {
     expect(partial.ergonomics.subScores.functionalAccess).toBeNull();
     expect(partial.ergonomics.subScores.daylightProximityHeuristic).toBeNull();
     expect(partial.ergonomics.availableCoverageWeight).toBeCloseTo(0.35, 3);
+
+    // Room with blocked doors & no windows preserves non-zero denominator and returns null daylight cleanly
+    const blockedNoWin = cloneProjectDocument(DEFAULT_BEDROOM_PROJECT);
+    blockedNoWin.openings = blockedNoWin.openings.filter((o) => o.kind === 'door');
+    blockedNoWin.furniture = [
+      {
+        id: 'blocker',
+        catalogId: 'wardrobe',
+        label: 'Door Blocker',
+        position: [0.82, 0, 0.31],
+        rotationY: 0,
+        scale: [1, 1, 1],
+      },
+    ];
+    const blockedRes = analyzeRoomSpatial(blockedNoWin);
+    expect(blockedRes.ergonomics.subScores.daylightProximityHeuristic).toBeNull();
+    expect(blockedRes.ergonomics.subScores.circulation).toBe(0);
+    expect(blockedRes.ergonomics.physicallyFeasible).toBe(false);
   });
 
   it('keeps physical feasibility separate from heuristic scores and improves deterministically when repaired', () => {
     const doc = cloneProjectDocument(DEFAULT_BEDROOM_PROJECT);
-    // Shift wardrobe slightly West first so baseline has zero other collisions
-    doc.furniture.find((f) => f.id === 'wardrobe-north-01')!.position[0] = 1.36;
     const chair = doc.furniture.find((f) => f.id === 'chair-study-01')!;
     const desk = doc.furniture.find((f) => f.id === 'desk-study-01')!;
     // Create physical pedestal overlap
