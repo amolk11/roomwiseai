@@ -14,7 +14,7 @@ Status definitions:
 | Version | Title | Status | Target Scope |
 | :--- | :--- | :--- | :--- |
 | **v0.1.0** | High-Fidelity Visual Foundation | `accepted` | Browser-native React + Three.js studio shell, realistic pre-furnished bedroom (4.8m × 4.2m × 2.8m), PBR materials, lighting, camera controls, automatic wall cutaway, top-down view, WebXR smoke check, asset manifest |
-| **v0.2.0** | Interactive Interior Editor | `planned` | Searchable catalog with thumbnails, select/move/rotate/add/remove/duplicate furniture, grid snapping, boundary clamping, Undo/Redo command stack, local autosave |
+| **v0.2.0** | Interactive Interior Editor | `verified` | Searchable catalog with thumbnails, select/move/rotate/add/remove/duplicate furniture, grid snapping, boundary clamping, Undo/Redo command stack, local autosave |
 | **v0.3.0** | Dynamic Room Geometry | `planned` | Configurable room width/length/height/wall thickness, multi-door & multi-window support on all 4 walls, deterministic wall decomposition, ceiling toggle, transactional resize |
 | **v0.4.0** | Spatial Intelligence Engine | `planned` | Oriented footprints, SAT collision detection, clearance zones, walkable floor grid, per-door BFS reachability, circulation overlays, ergonomic heuristic metrics |
 | **v0.5.0** | Intelligent Layout Optimization | `planned` | FastAPI backend, candidate placement & constraint-aware search, weighted utility model, ranked layout alternatives, comparison UI, atomic apply |
@@ -38,7 +38,7 @@ Status definitions:
 - WebXR capability detection smoke check (read-only status indicator / compatibility check without full VR session)
 - Asset attribution manifest & verified browser screenshots (`1280×720`, `1920×1080`)
 
-### v0.2.0 — Interactive Interior Editor (`planned`)
+### v0.2.0 — Interactive Interior Editor (`verified`)
 - Catalog search/filter and thumbnails
 - Object selection, floor-plane drag/gizmo translation, Y-axis rotation, add/remove/duplicate
 - Grid snapping and basic room-boundary validation
