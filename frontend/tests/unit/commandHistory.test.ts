@@ -28,7 +28,7 @@ describe('CommandHistory & Furniture Commands', () => {
       id: 'study-chair-99',
       catalogId: 'study_chair',
       label: 'Guest Chair',
-      position: [2.4, 0, 2.1],
+      position: [2.7, 0, 2.1],
       rotationY: 0,
       scale: [1, 1, 1],
     });
@@ -42,9 +42,9 @@ describe('CommandHistory & Furniture Commands', () => {
     const xformCmd = new TransformFurnitureCommand({
       targetId: 'study-chair-99',
       label: 'Guest Chair',
-      beforePos: [2.4, 0, 2.1],
+      beforePos: [2.7, 0, 2.1],
       beforeRotY: 0,
-      afterPos: [2.8, 0, 2.3],
+      afterPos: [3.0, 0, 2.2],
       afterRotY: Math.PI / 2,
       snapEnabled: true,
       policy: 'reject',
@@ -172,20 +172,20 @@ describe('CommandHistory & Furniture Commands', () => {
     const history = new CommandHistory(100);
     let project = cloneProjectDocument(DEFAULT_BEDROOM_PROJECT);
 
-    // Move nightstand-south-01 -> lamp-bedside-01 must move together
+    // Move nightstand-south-01 into open floor space -> lamp-bedside-01 must move together
     const moveNightstand = new TransformFurnitureCommand({
       targetId: 'nightstand-south-01',
       label: 'Bedside Table (South)',
       beforePos: [0.31, 0, 0.66],
       beforeRotY: Math.PI / 2,
-      afterPos: [0.61, 0, 0.96],
+      afterPos: [2.6, 0, 0.7],
       afterRotY: Math.PI / 2,
       policy: 'reject',
     });
     project = history.execute(moveNightstand, project).nextProject;
     const lamp = project.furniture.find((f) => f.id === 'lamp-bedside-01')!;
-    expect(lamp.position[0]).toBeCloseTo(0.61, 3);
-    expect(lamp.position[2]).toBeCloseTo(0.96, 3);
+    expect(lamp.position[0]).toBeCloseTo(2.6, 3);
+    expect(lamp.position[2]).toBeCloseTo(0.7, 3);
     expect(lamp.position[1]).toBeCloseTo(0.551, 3);
 
     // Duplicate nightstand-south-01 -> duplicates both nightstand and lamp
@@ -209,7 +209,7 @@ describe('CommandHistory & Furniture Commands', () => {
     expect(project.furniture.some((f) => f.id === copiedParentId)).toBe(true);
     expect(project.furniture.some((f) => f.id === copiedLamp!.id)).toBe(true);
 
-    // Rotate desk-study-01 with offset child books-desk-01 and verify exact Undo/Redo
+    // Rotate desk-study-01 with offset child books-desk-01 into open space and verify exact Undo/Redo
     const deskBefore = project.furniture.find((f) => f.id === 'desk-study-01')!;
     const booksBefore = project.furniture.find((f) => f.id === 'books-desk-01')!;
     const rotateDesk = new TransformFurnitureCommand({
@@ -217,11 +217,13 @@ describe('CommandHistory & Furniture Commands', () => {
       label: 'Study Desk',
       beforePos: deskBefore.position,
       beforeRotY: deskBefore.rotationY,
-      afterPos: [3.1, 0, 2.4],
+      afterPos: [2.9, 0, 2.2],
       afterRotY: Math.PI / 2,
       policy: 'reject',
     });
-    project = history.execute(rotateDesk, project).nextProject;
+    const rDesk = history.execute(rotateDesk, project);
+    expect(rDesk.ok).toBe(true);
+    project = rDesk.nextProject;
     const booksMoved = project.furniture.find((f) => f.id === 'books-desk-01')!;
     expect(booksMoved.position[0]).not.toBeCloseTo(booksBefore.position[0], 3);
     expect(booksMoved.rotationY).not.toBeCloseTo(booksBefore.rotationY, 3);

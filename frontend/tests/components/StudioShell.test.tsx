@@ -146,10 +146,11 @@ describe('StudioShell v0.2.0 Editor Controls', () => {
     expect(screen.getByRole('button', { name: /Duplicate/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Delete/i })).toBeDisabled();
 
-    // Add an item so room differs from default, then Restore Default Room
+    // Add a compact nightstand that fits collision-free, then confirm Restore Default Room
     fireEvent.click(screen.getByRole('tab', { name: /Catalog/i }));
-    fireEvent.click(screen.getAllByRole('button', { name: /Add to Room/i })[0]!);
+    fireEvent.click(screen.getAllByRole('button', { name: /Add to Room/i })[1]!);
     const modifiedCount = useStudioStore.getState().project.furniture.length;
+    expect(modifiedCount).toBe(17);
 
     fireEvent.click(screen.getByRole('tab', { name: /Inventory/i }));
     fireEvent.click(screen.getByRole('button', { name: /Restore Default Room/i }));
@@ -259,5 +260,33 @@ describe('StudioShell v0.2.0 Editor Controls', () => {
     expect(
       useStudioStore.getState().project.furniture.some((f) => f.id === 'curtains-north-left'),
     ).toBe(false);
+  });
+
+  it('opens spatial analysis workspace, toggles overlay layers, and focuses violations', async () => {
+    render(<StudioShell />);
+    await waitFor(() =>
+      expect(useStudioStore.getState().webxrStatus.checked).toBe(true),
+    );
+
+    // Click toolbar Analyze button -> opens Analysis tab & activates overlays
+    fireEvent.click(screen.getByRole('button', { name: /Toggle spatial analysis/i }));
+    expect(useStudioStore.getState().analysisOverlaysActive).toBe(true);
+    expect(useStudioStore.getState().leftSidebarTab).toBe('analysis');
+    expect(screen.getByText('Spatial Assessment')).toBeInTheDocument();
+    expect(screen.getByText(/Physically Feasible|Physical Conflict Detected/)).toBeInTheDocument();
+
+    // Toggle individual layers
+    fireEvent.click(screen.getByLabelText('Toggle Walkable Floor Grid'));
+    expect(useStudioStore.getState().spatialLayers.walkableGrid).toBe(true);
+    expect(useStudioStore.getState().spatialLayers.reachableRegions).toBe(true);
+
+    fireEvent.click(screen.getByLabelText('Toggle Door Access'));
+    expect(useStudioStore.getState().spatialLayers.doorwayZones).toBe(true);
+
+    // Focus first finding cleanly selects associated object/opening
+    const focusBtns = screen.getAllByRole('button', { name: /^Focus violation/i });
+    expect(focusBtns.length).toBeGreaterThan(0);
+    fireEvent.click(focusBtns[0]!);
+    expect(useStudioStore.getState().selectedViolationId).not.toBeNull();
   });
 });
