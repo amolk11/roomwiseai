@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Activity,
   AppWindow,
   Archive,
   Armchair,
@@ -23,6 +24,7 @@ import type { FurnitureCategory, RoomOpening, WallOrientation, WallSide } from '
 import { CatalogPanel } from './CatalogPanel';
 import { ConfirmOpeningDeleteDialog } from './ConfirmOpeningDeleteDialog';
 import { RestoreRoomDialog } from './RestoreRoomDialog';
+import { SpatialAnalysisPanel } from './SpatialAnalysisPanel';
 
 const CATEGORY_ICON: Record<FurnitureCategory, typeof BedDouble> = {
   bed: BedDouble,
@@ -52,8 +54,10 @@ export function LeftSidebar() {
   const removeOpening = useStudioStore((s) => s.removeOpening);
   const toggleLeftSidebar = useStudioStore((s) => s.toggleLeftSidebar);
   const restoreDefaultRoom = useStudioStore((s) => s.restoreDefaultRoom);
+  const activeTab = useStudioStore((s) => s.leftSidebarTab);
+  const setActiveTab = useStudioStore((s) => s.setLeftSidebarTab);
+  const spatialSummary = useStudioStore((s) => s.spatialReport.summary);
 
-  const [activeTab, setActiveTab] = useState<'inventory' | 'catalog'>('inventory');
   const [confirmRestoreOpen, setConfirmRestoreOpen] = useState(false);
   const [targetWall, setTargetWall] = useState<WallSide>('east');
   const [pendingDeleteOpening, setPendingDeleteOpening] = useState<RoomOpening | null>(null);
@@ -85,20 +89,20 @@ export function LeftSidebar() {
           <div
             role="tablist"
             aria-label="Left panel mode"
-            className="grid flex-1 grid-cols-2 rounded-lg bg-stone-200/70 p-0.5"
+            className="grid flex-1 grid-cols-3 rounded-lg bg-stone-200/70 p-0.5"
           >
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'inventory'}
               onClick={() => setActiveTab('inventory')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex items-center justify-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium transition-colors ${
                 activeTab === 'inventory'
                   ? 'bg-white text-stone-900 shadow-2xs'
                   : 'text-stone-600 hover:text-stone-900'
               }`}
             >
-              <List className="h-3.5 w-3.5" />
+              <List className="h-3.5 w-3.5 shrink-0" />
               <span>Inventory</span>
             </button>
             <button
@@ -106,14 +110,41 @@ export function LeftSidebar() {
               role="tab"
               aria-selected={activeTab === 'catalog'}
               onClick={() => setActiveTab('catalog')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex items-center justify-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium transition-colors ${
                 activeTab === 'catalog'
                   ? 'bg-white text-stone-900 shadow-2xs'
                   : 'text-stone-600 hover:text-stone-900'
               }`}
             >
-              <LayoutGrid className="h-3.5 w-3.5" />
+              <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
               <span>Catalog</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'analysis'}
+              onClick={() => setActiveTab('analysis')}
+              className={`inline-flex items-center justify-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium transition-colors ${
+                activeTab === 'analysis'
+                  ? 'bg-white text-stone-900 shadow-2xs'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              <Activity className="h-3.5 w-3.5 shrink-0" />
+              <span>Analysis</span>
+              {(spatialSummary.hardErrorCount > 0 || spatialSummary.warningCount > 0) && (
+                <span
+                  className={`rounded-full px-1 text-[9px] font-semibold tabular-nums ${
+                    spatialSummary.hardErrorCount > 0
+                      ? 'bg-red-100 text-red-800'
+                      : 'bg-amber-100 text-amber-900'
+                  }`}
+                >
+                  {spatialSummary.hardErrorCount > 0
+                    ? spatialSummary.hardErrorCount
+                    : spatialSummary.warningCount}
+                </span>
+              )}
             </button>
           </div>
 
@@ -129,6 +160,8 @@ export function LeftSidebar() {
 
         {activeTab === 'catalog' ? (
           <CatalogPanel />
+        ) : activeTab === 'analysis' ? (
+          <SpatialAnalysisPanel />
         ) : (
           <>
             {/* Live Camera-Aware Wall Cutaway Readout */}

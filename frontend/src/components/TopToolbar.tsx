@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Activity,
   Box,
   Check,
   Compass,
@@ -45,6 +46,8 @@ export function TopToolbar() {
   const selectedOpeningId = useStudioStore((s) => s.selectedOpeningId);
   const wallVisibility = useStudioStore((s) => s.wallVisibility);
   const showDimensionsOverlay = useStudioStore((s) => s.showDimensionsOverlay);
+  const analysisOverlaysActive = useStudioStore((s) => s.analysisOverlaysActive);
+  const spatialReport = useStudioStore((s) => s.spatialReport);
   const qualityProfile = useStudioStore((s) => s.qualityProfile);
   const webxrStatus = useStudioStore((s) => s.webxrStatus);
   const saveStatus = useStudioStore((s) => s.saveStatus);
@@ -62,6 +65,7 @@ export function TopToolbar() {
   const resetView = useStudioStore((s) => s.resetView);
   const toggleCeilingVisibility = useStudioStore((s) => s.toggleCeilingVisibility);
   const setShowDimensionsOverlay = useStudioStore((s) => s.setShowDimensionsOverlay);
+  const toggleAnalyzeMode = useStudioStore((s) => s.toggleAnalyzeMode);
   const undo = useStudioStore((s) => s.undo);
   const redo = useStudioStore((s) => s.redo);
   const enterPresentationMode = useStudioStore((s) => s.enterPresentationMode);
@@ -287,6 +291,37 @@ export function TopToolbar() {
           >
             <Ruler className="h-3.5 w-3.5" />
             <span className="hidden 2xl:inline">Measure</span>
+          </button>
+
+          <button
+            type="button"
+            aria-label="Toggle spatial analysis"
+            aria-pressed={analysisOverlaysActive}
+            onClick={toggleAnalyzeMode}
+            title={`Spatial collision, clearance & circulation analysis (${spatialReport.physicallyFeasible ? 'Feasible' : 'Conflict'}${spatialReport.ergonomics.overallScore !== null ? ` · ${spatialReport.ergonomics.overallScore}/100` : ''})`}
+            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+              analysisOverlaysActive
+                ? 'border-amber-700/40 bg-amber-700/10 text-amber-900'
+                : !spatialReport.physicallyFeasible
+                  ? 'border-red-300 bg-red-50 text-red-800 hover:bg-red-100'
+                  : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50 hover:text-stone-900'
+            }`}
+          >
+            <Activity className="h-3.5 w-3.5" />
+            <span className="hidden 2xl:inline">Analyze</span>
+            {spatialReport.ergonomics.overallScore !== null && (
+              <span
+                className={`rounded-sm px-1 text-[10px] font-semibold tabular-nums ${
+                  !spatialReport.physicallyFeasible
+                    ? 'bg-red-100 text-red-800'
+                    : spatialReport.summary.warningCount > 0
+                      ? 'bg-amber-100 text-amber-900'
+                      : 'bg-emerald-100 text-emerald-800'
+                }`}
+              >
+                {spatialReport.ergonomics.overallScore}
+              </span>
+            )}
           </button>
         </div>
       </div>

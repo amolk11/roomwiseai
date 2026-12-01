@@ -7,6 +7,7 @@ import {
   normalizeAngleRad,
   validateAndResolvePlacement,
 } from '../geometry/bounds';
+import { analyzeQuickDragPreview } from '../spatial/analyzeRoom';
 import { useStudioStore } from '../state/useStudioStore';
 import type { FurnitureInstance } from '../types/room';
 
@@ -18,6 +19,7 @@ export function useFurnitureDrag(instance: FurnitureInstance) {
   const isTransforming = useStudioStore((s) => s.isTransforming);
   const setTransforming = useStudioStore((s) => s.setTransforming);
   const setTransientTransform = useStudioStore((s) => s.setTransientTransform);
+  const setDragPreviewSpatial = useStudioStore((s) => s.setDragPreviewSpatial);
   const commitTransform = useStudioStore((s) => s.commitTransform);
   const setEditorFeedback = useStudioStore((s) => s.setEditorFeedback);
 
@@ -54,8 +56,9 @@ export function useFurnitureDrag(instance: FurnitureInstance) {
     dragRef.current = null;
     setTransforming(false);
     setTransientTransform(null);
+    setDragPreviewSpatial(null);
     document.body.style.cursor = 'auto';
-  }, [setTransforming, setTransientTransform]);
+  }, [setTransforming, setTransientTransform, setDragPreviewSpatial]);
 
   useEffect(() => {
     if (!isTransforming && dragRef.current?.active) {
@@ -95,6 +98,14 @@ export function useFurnitureDrag(instance: FurnitureInstance) {
           rotationY: drag.latestRotY,
           wasClamped: res.wasClamped,
         });
+        setDragPreviewSpatial(
+          analyzeQuickDragPreview({
+            project: useStudioStore.getState().project,
+            itemId: instance.id,
+            candidatePos: drag.latestPos,
+            candidateRotY: drag.latestRotY,
+          }),
+        );
       } else {
         const currentAngle = Math.atan2(
           hit.x - drag.beforePos[0],
@@ -119,6 +130,14 @@ export function useFurnitureDrag(instance: FurnitureInstance) {
           rotationY: drag.latestRotY,
           wasClamped: res.wasClamped,
         });
+        setDragPreviewSpatial(
+          analyzeQuickDragPreview({
+            project: useStudioStore.getState().project,
+            itemId: instance.id,
+            candidatePos: drag.latestPos,
+            candidateRotY: drag.latestRotY,
+          }),
+        );
       }
     };
 
@@ -162,6 +181,7 @@ export function useFurnitureDrag(instance: FurnitureInstance) {
         dragRef.current = null;
         setTransforming(false);
         setTransientTransform(null);
+        setDragPreviewSpatial(null);
         document.body.style.cursor = 'auto';
       }
     };
@@ -175,6 +195,7 @@ export function useFurnitureDrag(instance: FurnitureInstance) {
     cancelDrag,
     setTransforming,
     setTransientTransform,
+    setDragPreviewSpatial,
     setEditorFeedback,
   ]);
 

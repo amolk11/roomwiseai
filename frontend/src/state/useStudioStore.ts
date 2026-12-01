@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { getCatalogItem, FURNITURE_CATALOG } from '../catalog/furnitureCatalog';
+import { getCatalogItem } from '../catalog/furnitureCatalog';
 import {
   AddOpeningCommand,
   RemoveOpeningCommand,
@@ -17,13 +17,18 @@ import {
 } from '../commands/furnitureCommands';
 import { DEFAULT_BEDROOM_PROJECT } from '../domain/defaultBedroom';
 import { cloneProjectDocument } from '../domain/projectSchema';
-import { findInitialPlacementPosition } from '../geometry/bounds';
-import { createDefaultOpeningSpec } from '../geometry/openings';
 import type { WallVisibilityState } from '../geometry/roomCutaway';
+import { createDefaultOpeningSpec } from '../geometry/openings';
 import {
   loadLocalProject,
   saveLocalProject,
 } from '../services/localPersistence';
+import { analyzeRoomSpatial } from '../spatial/analyzeRoom';
+import { findSpatialInitialPlacementPosition } from '../spatial/placementSearch';
+import type {
+  DragPreviewSpatialResult,
+  SpatialAnalysisReport,
+} from '../spatial/types';
 import type {
   EditMode,
   OpeningKind,
@@ -52,8 +57,42 @@ export interface TransientTransformPreview {
   wasClamped: boolean;
 }
 
+export type LeftSidebarTab = 'inventory' | 'catalog' | 'analysis';
+
+export interface SpatialOverlayLayersState {
+  footprints: boolean;
+  clearances: boolean;
+  doorwayZones: boolean;
+  windowZones: boolean;
+  walkableGrid: boolean;
+  reachableRegions: boolean;
+  unreachableRegions: boolean;
+  circulationPaths: boolean;
+}
+
+export type SpatialOverlayLayerKey = keyof SpatialOverlayLayersState;
+
+const INITIAL_SPATIAL_LAYERS: SpatialOverlayLayersState = {
+  footprints: true,
+  clearances: false,
+  doorwayZones: false,
+  windowZones: false,
+  walkableGrid: false,
+  reachableRegions: false,
+  unreachableRegions: false,
+  circulationPaths: false,
+};
+
+const INITIAL_SPATIAL_REPORT = analyzeRoomSpatial(DEFAULT_BEDROOM_PROJECT);
+
 interface StudioState {
   project: ProjectDocument;
+  spatialReport: SpatialAnalysisReport;
+  dragPreviewSpatial: DragPreviewSpatialResult | null;
+  analysisOverlaysActive: boolean;
+  spatialLayers: SpatialOverlayLayersState;
+  selectedViolationId: string | null;
+  leftSidebarTab: LeftSidebarTab;
   viewMode: ViewMode;
   editMode: EditMode;
   snapEnabled: boolean;
@@ -89,6 +128,13 @@ interface StudioState {
   setTransforming: (active: boolean) => void;
   setTransientTransform: (preview: TransientTransformPreview | null) => void;
   setQualityProfile: (profile: QualityProfile) => void;
+  setLeftSidebarTab: (tab: LeftSidebarTab) => void;
+  toggleAnalyzeMode: () => void;
+  setAnalysisOverlaysActive: (active: boolean) => void;
+  toggleSpatialLayer: (layer: SpatialOverlayLayerKey) => void;
+  selectViolation: (violationId: string | null) => void;
+  focusViolation: (violationId: string) => void;
+  setDragPreviewSpatial: (preview: DragPreviewSpatialResult | null) => void;
   selectItem: (id: string | null) => void;
   focusItem: (id: string) => void;
   selectOpening: (id: string | null) => void;
@@ -191,6 +237,12 @@ export const useStudioStore = create<StudioState>((set, get) => {
 
   return {
     project: cloneProjectDocument(DEFAULT_BEDROOM_PROJECT),
+    spatialReport: INITIAL_SPATIAL_REPORT,
+    dragPreviewSpatial: null,
+    analysisOverlaysActive: false,
+    spatialLayers: { ...INITIAL_SPATIAL_LAYERS },
+    selectedViolationId: null,
+    leftSidebarTab: 'inventory',
     viewMode: 'dollhouse',
     editMode: 'select',
     snapEnabled: true,
@@ -287,8 +339,82 @@ export const useStudioStore = create<StudioState>((set, get) => {
 
     setQualityProfile: (qualityProfile) => set({ qualityProfile }),
 
+    setLeftSidebarTab: (leftSidebarTab) =>
+      set((state) => ({
+        leftSidebarTab,
+        leftSidebarOpen: true,
+        analysisOverlaysActive:
+          leftSidebarTab === 'analysis' ? true : state.analysisOverlaysActive,
+      })),
+
+    toggleAnalyzeMode: () =>
+      set((state) => {
+        const nextActive = !state.analysisOverlaysActive;
+        return {
+          analysisOverlaysActive: nextActive,
+          leftSidebarOpen: nextActive ? true : state.leftSidebarOpen,
+          leftSidebarTab: nextActive
+            ? 'analysis'
+            : state.leftSidebarTab === 'analysis'
+              ? 'inventory'
+              : state.leftSidebarTab,
+          selectedViolationId: nextActive ? state.selectedViolationId : null,
+        };
+      }),
+
+    setAnalysisOverlaysActive: (analysisOverlaysActive) =>
+      set((state) => ({
+        analysisOverlaysActive,
+        selectedViolationId: analysisOverlaysActive ? state.selectedViolationId : null,
+      })),
+
+    toggleSpatialLayer: (layer) =>
+      set((state) => {
+        const nextVal = !state.spatialLayers[layer];
+        const nextLayers = { ...state.spatialLayers, [layer]: nextVal };
+        if (layer === 'walkableGrid' && nextVal) {
+          nextLayers.reachableRegions = true;
+          nextLayers.unreachableRegions = true;
+        } else if (layer === 'walkableGrid' && !nextVal) {
+          nextLayers.reachableRegions = false;
+          nextLayers.unreachableRegions = false;
+        }
+        return {
+          analysisOverlaysActive: true,
+          spatialLayers: nextLayers,
+        };
+      }),
+
+    selectViolation: (selectedViolationId) => set({ selectedViolationId }),
+
+    focusViolation: (violationId) =>
+      set((state) => {
+        const viol = state.spatialReport.violations.find((v) => v.id === violationId);
+        if (!viol) return { selectedViolationId: violationId };
+        const firstFurnId = viol.furnitureIds[0] ?? null;
+        const firstOpenId = !firstFurnId ? (viol.openingIds[0] ?? null) : null;
+        return {
+          selectedViolationId: violationId,
+          analysisOverlaysActive: true,
+          selectedItemId: firstFurnId ?? state.selectedItemId,
+          selectedOpeningId: firstOpenId ?? (firstFurnId ? null : state.selectedOpeningId),
+          isTransforming: false,
+          transientTransform: null,
+          dragPreviewSpatial: null,
+          rightSidebarOpen: state.isPresentationMode ? false : Boolean(firstFurnId || firstOpenId || state.rightSidebarOpen),
+          cameraAction: firstFurnId
+            ? { type: 'focus', itemId: firstFurnId, nonce: nextNonce() }
+            : firstOpenId
+              ? { type: 'focus-opening', openingId: firstOpenId, nonce: nextNonce() }
+              : state.cameraAction,
+        };
+      }),
+
+    setDragPreviewSpatial: (dragPreviewSpatial) => set({ dragPreviewSpatial }),
+
     selectItem: (selectedItemId) =>
       set((state) => {
+        const isSameSelection = selectedItemId !== null && state.selectedItemId === selectedItemId;
         let nextEditMode = state.editMode;
         if (selectedItemId) {
           const item = state.project.furniture.find((f) => f.id === selectedItemId);
@@ -305,7 +431,8 @@ export const useStudioStore = create<StudioState>((set, get) => {
           editMode: nextEditMode,
           isTransforming: false,
           transientTransform: null,
-          editorFeedback: null,
+          dragPreviewSpatial: null,
+          editorFeedback: isSameSelection ? state.editorFeedback : null,
           rightSidebarOpen: selectedItemId ? true : state.rightSidebarOpen,
         };
       }),
@@ -355,9 +482,11 @@ export const useStudioStore = create<StudioState>((set, get) => {
         ceilingOverride: null,
         selectedItemId: null,
         selectedOpeningId: null,
+        selectedViolationId: null,
         editMode: 'select',
         isTransforming: false,
         transientTransform: null,
+        dragPreviewSpatial: null,
         editorFeedback: null,
         cameraAction: { type: 'reset', nonce: nextNonce() },
       }),
@@ -376,6 +505,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
         editMode: 'select',
         isTransforming: false,
         transientTransform: null,
+        dragPreviewSpatial: null,
         savedPanelState: { left: leftSidebarOpen, right: rightSidebarOpen },
         leftSidebarOpen: false,
         rightSidebarOpen: false,
@@ -432,11 +562,9 @@ export const useStudioStore = create<StudioState>((set, get) => {
         return false;
       }
 
-      const placement = findInitialPlacementPosition(
-        state.project.dimensions,
+      const placement = findSpatialInitialPlacementPosition(
+        state.project,
         cat,
-        state.project.furniture,
-        FURNITURE_CATALOG,
       );
 
       if (!placement.valid) {
@@ -475,6 +603,8 @@ export const useStudioStore = create<StudioState>((set, get) => {
 
       set((prev) => ({
         project: res.nextProject,
+        spatialReport: analyzeRoomSpatial(res.nextProject),
+        dragPreviewSpatial: null,
         selectedItemId: res.nextSelectionId ?? newId,
         selectedOpeningId: null,
         rightSidebarOpen: true,
@@ -489,8 +619,8 @@ export const useStudioStore = create<StudioState>((set, get) => {
     resizeRoom: (dimensions) => {
       const state = get();
       // Cancel any active pointer drag before committing architectural geometry changes
-      if (state.isTransforming || state.transientTransform) {
-        set({ isTransforming: false, transientTransform: null });
+      if (state.isTransforming || state.transientTransform || state.dragPreviewSpatial) {
+        set({ isTransforming: false, transientTransform: null, dragPreviewSpatial: null });
       }
       const cmd = new ResizeRoomCommand(dimensions);
       const res = commandHistory.execute(cmd, get().project);
@@ -512,6 +642,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
 
       set((prev) => ({
         project: res.nextProject,
+        spatialReport: analyzeRoomSpatial(res.nextProject),
         editorFeedback: {
           kind: 'info',
           message: `Resized room to ${dimensions.width.toFixed(2)} × ${dimensions.length.toFixed(2)} × ${dimensions.height.toFixed(2)} m.`,
@@ -525,8 +656,8 @@ export const useStudioStore = create<StudioState>((set, get) => {
 
     addOpening: (kind, wall) => {
       const state = get();
-      if (state.isTransforming || state.transientTransform) {
-        set({ isTransforming: false, transientTransform: null });
+      if (state.isTransforming || state.transientTransform || state.dragPreviewSpatial) {
+        set({ isTransforming: false, transientTransform: null, dragPreviewSpatial: null });
       }
       const spec = createDefaultOpeningSpec(
         kind,
@@ -553,6 +684,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
 
       set((prev) => ({
         project: res.nextProject,
+        spatialReport: analyzeRoomSpatial(res.nextProject),
         selectedItemId: null,
         selectedOpeningId: spec.opening.id,
         editMode: 'select',
@@ -567,8 +699,8 @@ export const useStudioStore = create<StudioState>((set, get) => {
 
     updateOpening: (openingId, patch) => {
       const state = get();
-      if (state.isTransforming || state.transientTransform) {
-        set({ isTransforming: false, transientTransform: null });
+      if (state.isTransforming || state.transientTransform || state.dragPreviewSpatial) {
+        set({ isTransforming: false, transientTransform: null, dragPreviewSpatial: null });
       }
       const existing = state.project.openings.find((o) => o.id === openingId);
       const cmd = new UpdateOpeningCommand(openingId, patch, existing?.label ?? 'Opening');
@@ -588,6 +720,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
 
       set((prev) => ({
         project: res.nextProject,
+        spatialReport: analyzeRoomSpatial(res.nextProject),
         selectedItemId: null,
         selectedOpeningId: openingId,
         editorFeedback: {
@@ -603,8 +736,8 @@ export const useStudioStore = create<StudioState>((set, get) => {
 
     removeOpening: (openingId) => {
       const state = get();
-      if (state.isTransforming || state.transientTransform) {
-        set({ isTransforming: false, transientTransform: null });
+      if (state.isTransforming || state.transientTransform || state.dragPreviewSpatial) {
+        set({ isTransforming: false, transientTransform: null, dragPreviewSpatial: null });
       }
       const existing = state.project.openings.find((o) => o.id === openingId);
       const cmd = new RemoveOpeningCommand(openingId, existing?.label ?? 'Opening');
@@ -618,6 +751,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
 
       set((prev) => ({
         project: res.nextProject,
+        spatialReport: analyzeRoomSpatial(res.nextProject),
         selectedOpeningId: null,
         editorFeedback: {
           kind: 'info',
@@ -650,6 +784,8 @@ export const useStudioStore = create<StudioState>((set, get) => {
 
       set((prev) => ({
         project: res.nextProject,
+        spatialReport: analyzeRoomSpatial(res.nextProject),
+        dragPreviewSpatial: null,
         selectedItemId: res.nextSelectionId ?? state.selectedItemId,
         rightSidebarOpen: true,
         editorFeedback: { kind: 'info', message: `Duplicated ${item.label}.` },
@@ -680,10 +816,12 @@ export const useStudioStore = create<StudioState>((set, get) => {
 
       set((prev) => ({
         project: res.nextProject,
+        spatialReport: analyzeRoomSpatial(res.nextProject),
         selectedItemId: null,
         editMode: 'select',
         isTransforming: false,
         transientTransform: null,
+        dragPreviewSpatial: null,
         editorFeedback: { kind: 'info', message: `Removed ${item.label}.` },
         shadowRefreshNonce: prev.shadowRefreshNonce + 1,
         ...syncHistoryFlags(),
@@ -721,9 +859,10 @@ export const useStudioStore = create<StudioState>((set, get) => {
         set({
           isTransforming: false,
           transientTransform: null,
+          dragPreviewSpatial: null,
           editorFeedback: {
             kind: 'error',
-            message: res.error ?? 'Placement rejected by room boundaries.',
+            message: res.error ?? 'Placement rejected by room constraints.',
           },
         });
         return false;
@@ -733,14 +872,17 @@ export const useStudioStore = create<StudioState>((set, get) => {
         set({
           isTransforming: false,
           transientTransform: null,
+          dragPreviewSpatial: null,
         });
         return true;
       }
 
       set((prev) => ({
         project: res.nextProject,
+        spatialReport: analyzeRoomSpatial(res.nextProject),
         isTransforming: false,
         transientTransform: null,
+        dragPreviewSpatial: null,
         editorFeedback: null,
         shadowRefreshNonce: prev.shadowRefreshNonce + 1,
         ...syncHistoryFlags(),
@@ -756,6 +898,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
 
       set((prev) => ({
         project: res.nextProject,
+        spatialReport: analyzeRoomSpatial(res.nextProject),
         selectedItemId:
           res.nextSelectionId !== undefined ? res.nextSelectionId : prev.selectedItemId,
         selectedOpeningId:
@@ -766,6 +909,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
               : prev.selectedOpeningId,
         isTransforming: false,
         transientTransform: null,
+        dragPreviewSpatial: null,
         editorFeedback: { kind: 'info', message: 'Undid last edit.' },
         shadowRefreshNonce: prev.shadowRefreshNonce + 1,
         ...syncHistoryFlags(),
@@ -781,6 +925,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
 
       set((prev) => ({
         project: res.nextProject,
+        spatialReport: analyzeRoomSpatial(res.nextProject),
         selectedItemId:
           res.nextSelectionId !== undefined ? res.nextSelectionId : prev.selectedItemId,
         selectedOpeningId:
@@ -791,6 +936,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
               : prev.selectedOpeningId,
         isTransforming: false,
         transientTransform: null,
+        dragPreviewSpatial: null,
         editorFeedback: { kind: 'info', message: 'Redid edit.' },
         shadowRefreshNonce: prev.shadowRefreshNonce + 1,
         ...syncHistoryFlags(),
@@ -817,11 +963,14 @@ export const useStudioStore = create<StudioState>((set, get) => {
 
       set((prev) => ({
         project: res.nextProject,
+        spatialReport: analyzeRoomSpatial(res.nextProject),
         selectedItemId: null,
         selectedOpeningId: null,
+        selectedViolationId: null,
         editMode: 'select',
         isTransforming: false,
         transientTransform: null,
+        dragPreviewSpatial: null,
         autosaveProtected: false,
         editorFeedback: { kind: 'info', message: 'Restored default bedroom.' },
         shadowRefreshNonce: prev.shadowRefreshNonce + 1,
@@ -839,11 +988,14 @@ export const useStudioStore = create<StudioState>((set, get) => {
     hydrateFromPersistence: () => {
       const loaded = loadLocalProject();
       if (loaded.status === 'restored' && loaded.project) {
+        const restoredProject = loaded.project;
         commandHistory.clear();
         set((prev) => ({
-          project: loaded.project,
+          project: restoredProject,
+          spatialReport: analyzeRoomSpatial(restoredProject),
           selectedItemId: null,
           selectedOpeningId: null,
+          selectedViolationId: null,
           saveStatus: 'restored',
           saveMessage: loaded.message ?? 'Restored local project.',
           autosaveProtected: false,
@@ -866,10 +1018,13 @@ export const useStudioStore = create<StudioState>((set, get) => {
           clearTimeout(saveTimer);
           saveTimer = null;
         }
+        const fallbackProject = cloneProjectDocument(DEFAULT_BEDROOM_PROJECT);
         set({
-          project: cloneProjectDocument(DEFAULT_BEDROOM_PROJECT),
+          project: fallbackProject,
+          spatialReport: INITIAL_SPATIAL_REPORT,
           selectedItemId: null,
           selectedOpeningId: null,
+          selectedViolationId: null,
           saveStatus: 'error',
           saveMessage: loaded.message ?? null,
           autosaveProtected: true,
@@ -880,10 +1035,13 @@ export const useStudioStore = create<StudioState>((set, get) => {
         });
       } else if (loaded.status === 'corrupt') {
         commandHistory.clear();
+        const fallbackProject = cloneProjectDocument(DEFAULT_BEDROOM_PROJECT);
         set({
-          project: cloneProjectDocument(DEFAULT_BEDROOM_PROJECT),
+          project: fallbackProject,
+          spatialReport: INITIAL_SPATIAL_REPORT,
           selectedItemId: null,
           selectedOpeningId: null,
+          selectedViolationId: null,
           saveStatus: 'error',
           saveMessage: loaded.message ?? null,
           autosaveProtected: false,
@@ -929,8 +1087,12 @@ export const useStudioStore = create<StudioState>((set, get) => {
       commandHistory.clear();
       set({
         project: cloneProjectDocument(DEFAULT_BEDROOM_PROJECT),
-        selectedItemId: null,
-        selectedOpeningId: null,
+        spatialReport: INITIAL_SPATIAL_REPORT,
+        dragPreviewSpatial: null,
+        analysisOverlaysActive: false,
+        spatialLayers: { ...INITIAL_SPATIAL_LAYERS },
+        selectedViolationId: null,
+        leftSidebarTab: 'inventory',
         ceilingOverride: null,
         showDimensionsOverlay: false,
         editMode: 'select',
