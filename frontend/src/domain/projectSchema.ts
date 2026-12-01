@@ -188,7 +188,7 @@ export function migrateProjectDocument(raw: unknown): MigrationResult {
     if (!parsed.success) {
       return {
         status: 'corrupt',
-        message: 'Saved local project failed schema v1.1.0 validation.',
+        message: 'Saved local project failed schema 1.1.0 validation.',
       };
     }
     return { status: 'ok', project: parsed.data, migrated: false };
@@ -199,7 +199,7 @@ export function migrateProjectDocument(raw: unknown): MigrationResult {
     if (!legacyParsed.success) {
       return {
         status: 'corrupt',
-        message: 'Saved v1.0.0 project is malformed or missing required fields.',
+        message: 'Saved schema 1.0.0 project is malformed or missing required fields.',
       };
     }
 
@@ -208,7 +208,7 @@ export function migrateProjectDocument(raw: unknown): MigrationResult {
     if (!dimCheck.valid) {
       return {
         status: 'incompatible-legacy',
-        message: `Legacy v1.0.0 project exceeds v0.3.0 room dimension limits (${dimCheck.errors[0]}). Original stored project preserved.`,
+        message: `Legacy schema 1.0.0 project exceeds v0.3.0 room dimension limits (${dimCheck.errors[0]}). Original stored project preserved.`,
       };
     }
 
@@ -216,7 +216,7 @@ export function migrateProjectDocument(raw: unknown): MigrationResult {
     if (!opCheck.valid) {
       return {
         status: 'incompatible-legacy',
-        message: `Legacy v1.0.0 openings violate v0.3.0 separation or margin policy (${opCheck.errors[0]}). Original stored project preserved.`,
+        message: `Legacy schema 1.0.0 openings violate v0.3.0 separation or margin policy (${opCheck.errors[0]}). Original stored project preserved.`,
       };
     }
 
@@ -321,7 +321,7 @@ export function migrateProjectDocument(raw: unknown): MigrationResult {
     if (!finalParsed.success) {
       return {
         status: 'incompatible-legacy',
-        message: `Migrated v1.0.0 document failed schema v1.1.0 validation (${finalParsed.error.issues[0]?.message ?? 'invalid structure'}). Original stored project preserved.`,
+        message: `Migrated schema 1.0.0 document failed schema 1.1.0 validation (${finalParsed.error.issues[0]?.message ?? 'invalid structure'}). Original stored project preserved.`,
       };
     }
 
@@ -329,7 +329,7 @@ export function migrateProjectDocument(raw: unknown): MigrationResult {
       status: 'ok',
       project: finalParsed.data,
       migrated: true,
-      message: 'Migrated saved v1.0.0 bedroom layout cleanly to schema v1.1.0.',
+      message: 'Migrated saved schema 1.0.0 bedroom layout cleanly to schema 1.1.0.',
     };
   }
 

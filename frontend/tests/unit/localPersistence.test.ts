@@ -79,7 +79,7 @@ describe('localPersistence', () => {
     expect(pendant?.ceilingAnchor?.normalizedX).toBeCloseTo(0.5, 4);
   });
 
-  it('preserves incompatible legacy v1.0.0 data without overwriting storage', () => {
+  it('preserves incompatible legacy schema 1.0.0 data without overwriting storage', () => {
     const oversizedLegacy = JSON.stringify({
       ...DEFAULT_BEDROOM_PROJECT,
       schemaVersion: '1.0.0',

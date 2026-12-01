@@ -15,6 +15,7 @@ const FLOOR_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 export function useFurnitureDrag(instance: FurnitureInstance) {
   const { camera, gl } = useThree();
   const dimensions = useStudioStore((s) => s.project.dimensions);
+  const isTransforming = useStudioStore((s) => s.isTransforming);
   const setTransforming = useStudioStore((s) => s.setTransforming);
   const setTransientTransform = useStudioStore((s) => s.setTransientTransform);
   const commitTransform = useStudioStore((s) => s.commitTransform);
@@ -55,6 +56,12 @@ export function useFurnitureDrag(instance: FurnitureInstance) {
     setTransientTransform(null);
     document.body.style.cursor = 'auto';
   }, [setTransforming, setTransientTransform]);
+
+  useEffect(() => {
+    if (!isTransforming && dragRef.current?.active) {
+      cancelDrag();
+    }
+  }, [isTransforming, cancelDrag]);
 
   useEffect(() => {
     const onPointerMove = (e: PointerEvent) => {

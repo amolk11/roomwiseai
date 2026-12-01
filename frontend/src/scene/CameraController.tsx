@@ -66,11 +66,26 @@ export function CameraController() {
       if (item && catalog) {
         const focusY = item.position[1] + Math.min(catalog.dimensions.height * 0.5, 0.9);
         const lookAt = new THREE.Vector3(item.position[0], focusY, item.position[2]);
+        if (currentViewMode === 'top-down') {
+          const maxSpan = Math.max(dims.width, dims.length);
+          transitionRef.current = {
+            active: true,
+            snap: true,
+            targetPos: new THREE.Vector3(
+              item.position[0],
+              Math.max(9, maxSpan * 1.85),
+              item.position[2] - 0.001,
+            ),
+            targetLook: new THREE.Vector3(item.position[0], 0, item.position[2]),
+            targetOrthoZoom: null,
+          };
+          return;
+        }
         if (item.attachedWall) {
           const normal = getWallInwardNormal(item.attachedWall);
           transitionRef.current = {
             active: true,
-            snap: currentViewMode === 'top-down',
+            snap: false,
             targetPos: new THREE.Vector3(
               item.position[0] + normal[0] * 2.5,
               Math.max(1.25, focusY + 0.35),
@@ -87,7 +102,7 @@ export function CameraController() {
         const dirZ = item.position[2] < cz + 0.3 ? -1 : 1;
         transitionRef.current = {
           active: true,
-          snap: currentViewMode === 'top-down',
+          snap: false,
           targetPos: new THREE.Vector3(
             item.position[0] + dirX * offsetDist * 0.8,
             focusY + 1.25,
@@ -104,11 +119,26 @@ export function CameraController() {
       const op = openingList.find((o) => o.id === cameraAction.openingId);
       if (op) {
         const center = getOpeningWorldCenter(op, dims);
+        if (currentViewMode === 'top-down') {
+          const maxSpan = Math.max(dims.width, dims.length);
+          transitionRef.current = {
+            active: true,
+            snap: true,
+            targetPos: new THREE.Vector3(
+              center[0],
+              Math.max(9, maxSpan * 1.85),
+              center[2] - 0.001,
+            ),
+            targetLook: new THREE.Vector3(center[0], 0, center[2]),
+            targetOrthoZoom: null,
+          };
+          return;
+        }
         const normal = getOpeningInwardNormal(op);
         const dist = Math.max(2.2, Math.max(op.width, op.height) * 1.4);
         transitionRef.current = {
           active: true,
-          snap: currentViewMode === 'top-down',
+          snap: false,
           targetPos: new THREE.Vector3(
             center[0] + normal[0] * dist,
             Math.max(1.2, center[1] + 0.4),

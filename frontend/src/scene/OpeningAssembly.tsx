@@ -34,6 +34,7 @@ export function OpeningAssembly({
   const { camera, gl } = useThree();
   const dimensions = useStudioStore((s) => s.project.dimensions);
   const openings = useStudioStore((s) => s.project.openings);
+  const isTransforming = useStudioStore((s) => s.isTransforming);
   const selectedOpeningId = useStudioStore((s) => s.selectedOpeningId);
   const isPresentationMode = useStudioStore((s) => s.isPresentationMode);
   const selectOpening = useStudioStore((s) => s.selectOpening);
@@ -133,6 +134,12 @@ export function OpeningAssembly({
     setDragState(null);
     document.body.style.cursor = 'auto';
   }, [setTransforming]);
+
+  useEffect(() => {
+    if (!isTransforming && dragRef.current?.active) {
+      cancelDrag();
+    }
+  }, [isTransforming, cancelDrag]);
 
   useEffect(() => {
     const onPointerMove = (e: PointerEvent) => {

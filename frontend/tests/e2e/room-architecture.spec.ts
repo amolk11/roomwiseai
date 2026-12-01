@@ -48,7 +48,7 @@ test.describe('RoomWise AI v0.3.0 Dynamic Room Geometry & Architectural Editing'
       }
     });
 
-    // Seed localStorage once with a schema v1.0.0 project so load exercises real 1.0.0 -> 1.1.0 migration
+    // Seed localStorage once with a legacy schema 1.0.0 project so load exercises real 1.0.0 -> 1.1.0 migration
     await page.addInitScript(() => {
       if (window.sessionStorage.getItem('v030_seeded')) return;
       window.sessionStorage.setItem('v030_seeded', '1');
