@@ -13,15 +13,15 @@
 | :--- | :--- | :--- | :--- |
 | TypeScript Strict Check | `npm run typecheck` | Passed | `tsc --noEmit -p tsconfig.app.json` (0 errors) |
 | ESLint | `npm run lint` | Passed | `eslint .` (0 errors, 0 warnings) |
-| Unit & Component Tests | `npm run test` | Passed (37/37) | 7 files: `bounds.test.ts` (8), `commandHistory.test.ts` (4), `localPersistence.test.ts` (5), `projectSchema.test.ts` (3), `roomCutaway.test.ts` (8), `webxrSmokeCheck.test.ts` (3), `StudioShell.test.tsx` (6) |
-| Production Build | `npm run build` | Passed | `tsc -b && vite build` (1.25 s) |
-| Playwright E2E & Visual | `npm run test:e2e` | Passed (4/4) | `interior-editor.spec.ts` (2/2, 19 captures) + `visual-foundation.spec.ts` (2/2 regression check); 0 console errors, 0 page errors, 0 HTTP >=400 errors |
+| Unit & Component Tests | `npm run test` | Passed (38/38) | 7 files: `bounds.test.ts` (8), `commandHistory.test.ts` (4), `localPersistence.test.ts` (5), `projectSchema.test.ts` (3), `roomCutaway.test.ts` (8), `webxrSmokeCheck.test.ts` (3), `StudioShell.test.tsx` (7) |
+| Production Build | `npm run build` | Passed | `tsc -b && vite build` (1.64 s) |
+| Playwright E2E & Visual | `npm run test:e2e` | Passed (4/4) | `interior-editor.spec.ts` (2/2, 20 captures, immediate-reload flush + future-schema lock) + `visual-foundation.spec.ts` (2/2 regression check); 0 console errors, 0 page errors, 0 HTTP >=400 errors |
 
 ---
 
 ## 2. Performance Measurements (`v0.2.0` vs `v0.1.0` Hardware GPU Baseline)
 
-> Headless Playwright E2E runs under software **SwiftShader** (`~1 FPS`, load `8,999 ms` on baseline check), whereas real GPU desktop performance was measured in installed **Google Chrome** using Direct3D 11 ANGLE (`Intel(R) Iris(R) Xe Graphics (0x000046A6) D3D11 vs_5_0 ps_5_0`) at `1920 × 1080` (`dpr = 1`) against production `vite preview`.
+> Headless Playwright E2E runs under software **SwiftShader** (`1–2 FPS`, load `10,839 ms` on baseline check), whereas real GPU desktop performance was measured in installed **Google Chrome** using Direct3D 11 ANGLE (`Intel(R) Iris(R) Xe Graphics (0x000046A6) D3D11 vs_5_0 ps_5_0`) at `1920 × 1080` (`dpr = 1`) against production `vite preview`.
 
 ### Baseline Profile Comparison (`v0.1.0` `fe4f5bd` vs `v0.2.0`)
 
