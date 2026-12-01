@@ -9,7 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- Future milestones (`v0.3.0` Dynamic Room Geometry onward) remain `planned`.
+- Future milestones (`v0.4.0` Spatial Intelligence Engine onward) remain `planned`.
+
+---
+
+## [0.3.0] - 2026-12-01
+
+### Added
+- **Canonical `WallFrame` Coordinate Abstraction (`src/geometry/wallFrame.ts`)**: Generalized wall-local `(u, v, w)` transforms (`getWallFrame`, `wallLocalToWorld`, `worldToWallLocal`, `getOpeningHorizontalInterval`, `getOpeningVerticalInterval`, `getOpeningWorldCenter`, `getOpeningBounds`, `computeValidNormalizedRange`, `getOpeningInwardNormal`) with explicit documentation of North/West tangent direction differences from the legacy Unity prototype.
+- **Room & Multi-Wall Opening Validation (`src/geometry/openings.ts`, `src/geometry/roomResize.ts`)**: Enforced finite bounds (`width` / `length` `2.40–12.00 m`, `height` `2.20–4.50 m`, `wallThickness` `0.08–0.40 m`), corner (`0.15 m`) and header (`0.15 m`) margins, door (`0 m`) vs. window (`>= 0.25 m`) sill constraints, horizontal non-overlap (`>= 0.12 m` separation, prohibiting stacked wall voids), wall-art interference checks, and reject-by-default room resize validation across openings and furniture.
+- **Explicit Architectural Attachments & Schema `1.1.0` Migration (`src/domain/projectSchema.ts`, `src/services/localPersistence.ts`)**: Added `wallAnchor`, `openingAttachment` (`curtains` classified `opening`), and normalized `ceilingAnchor` metadata with deterministic `1.0.0 -> 1.1.0` migration and non-destructive `incompatible-legacy` / `unsupported-version` write protection.
+- **Transactional Architectural Commands (`src/commands/architecturalCommands.ts`)**: Added `ResizeRoomCommand`, `AddOpeningCommand`, `UpdateOpeningCommand`, and `RemoveOpeningCommand` (atomically handling linked curtains) into the single `CommandHistory` (`100` entries), plus cancellation of active pointer drags before architectural commits.
+- **Modular Parametric Openings, Seamless Wall UVs & Dimension Overlays (`src/scene/`)**: Added fixed-profile parametric procedural doors & windows (`OpeningAssembly.tsx`), wall-constrained horizontal drag bar, exterior corner junction columns (`getExteriorCornerColumns`) fixing East/West wall alignment and eliminating corner gaps, continuous physical-meter plaster panel UVs in `BedroomArchitecture.tsx`, proportional sunlight/contact shadow scaling, interior-side focus for wall fixtures, synchronous `Ceiling` toggle visibility, and `RoomDimensionsOverlay.tsx`.
+- **Parametric Room & Opening Editing UI (`src/components/`)**: Added detached `RoomDimensionsDraftPanel.tsx` (`Apply Changes` / `Cancel` / multi-error validation summary), `SelectedOpeningInspector.tsx` (synced physical center meters & normalized position), `ConfirmOpeningDeleteDialog.tsx`, and toolbar `Ceiling` & `Measure` toggles.
+- **Verification & Evidence Suite**: Expanded Vitest suite (`55` tests across `10` files) and added Playwright `room-architecture.spec.ts` capturing `22` visual verification screenshots in `evidence/v0.3.0/`.
 
 ---
 

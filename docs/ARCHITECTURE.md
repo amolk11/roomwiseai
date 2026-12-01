@@ -30,13 +30,17 @@ Wall    │      Ceiling: Y = height │  Wall
   - `+X`: West → East (`0` to `room.dimensions.width`)
   - `+Y`: Floor → Ceiling (`0` to `room.dimensions.height`)
   - `+Z`: South → North (`0` to `room.dimensions.length`)
-- **Wall Orientations**: `'west' | 'south' | 'east' | 'north'`
+- **Wall Orientations & `WallFrame` (`src/geometry/wallFrame.ts`)**: `'west' | 'south' | 'east' | 'north'` (`WallSide`). Each wall maps wall-local `(u, v, w)` coordinates (`u ∈ [0, span]` horizontal interior span, `v ∈ [0, height]` vertical elevation, `w ∈ [-wallThickness, 0]` extending **outward** without reducing usable floor area) to canonical world coordinates:
+  - `south`: origin `(0, 0, 0)`, tangent `(+1, 0, 0)`, inward `(0, 0, +1)`
+  - `north`: origin `(width, 0, length)`, tangent `(-1, 0, 0)`, inward `(0, 0, -1)`
+  - `west`: origin `(0, 0, length)`, tangent `(0, 0, -1)`, inward `(+1, 0, 0)`
+  - `east`: origin `(width, 0, 0)`, tangent `(0, 0, +1)`, inward `(-1, 0, 0)`
+  - *(Legacy Unity Step 7.2 difference: Browser `north` (`-X` tangent) and `west` (`-Z` tangent) traverse counterclockwise around the room interior so `tangent × up = outwardNormal` and `opening.normalizedPosition * wallSpan` preserves existing `v0.1.0`/`v0.2.0` opening & curtain coordinates.)*
+- **Exterior Corner Ownership (`getExteriorCornerColumns`)**: Four `wallThickness × height × wallThickness` exterior corner prisms seal orthogonal wall junctions cleanly without overlapping interior floor space or coplanar wall panels.
 - **Openings (Doors & Windows)**:
-  - Identified by stable IDs (`opening.id`).
-  - Positioned via `normalizedPosition` along the host wall (`0.0` to `1.0`), `width`, `height`, and `sillHeight` (`0` for doors).
-- **Furniture Instances**:
-  - Identified by stable IDs (`instance.id`) referencing a catalog item (`catalogId`).
-  - Floor-aligned local origin (`Y = 0` at base), `position: [x, y, z]`, `rotationY` (radians), and `scale` (default `[1, 1, 1]`).
+  - Identified by stable IDs (`opening.id`), positioned by `normalizedPosition` along `u / span` (validated dynamically via `computeValidNormalizedRange`), `width`, `height`, and `sillHeight` (`0 m` for doors, `>= 0.25 m` for windows).
+- **Furniture & Architectural Attachments**:
+  - Identified by stable IDs (`instance.id`), referencing catalog items (`catalogId`), floor-aligned local origin (`Y = 0`), plus optional `supportId` (surface children), `openingAttachment` (curtains anchored to windows), `wallAnchor` (artwork), and `ceilingAnchor` (`normalizedX`, `normalizedZ`, `dropFromCeiling`).
 
 ---
 
@@ -64,5 +68,5 @@ In dollhouse / 3D inspection views, walls whose inward normal points away from t
 ## 5. Schema Versioning Strategy
 
 - **Application Version** (`v0.1.0`, `v0.2.0`, …) tracks feature milestones.
-- **Project Document Schema Version** (`schemaVersion: "1.0.0"`) evolves independently with explicit migration functions (`migrateProjectDocument`).
+- **Project Document Schema Version** (`schemaVersion: "1.1.0"` as of `v0.3.0`) evolves independently with pure lossless migration (`migrateProjectDocument`, supporting `1.0.0 → 1.1.0`) and write-protection (`autosaveProtected`) for incompatible legacy or future schemas.
 - A dedicated adapter for the legacy Unity Schema v2 JSON format is planned for `v0.8.0`.
