@@ -13,7 +13,7 @@ Status definitions:
 
 | Version | Title | Status | Target Scope |
 | :--- | :--- | :--- | :--- |
-| **v0.1.0** | High-Fidelity Visual Foundation | `planned` | Browser-native React + Three.js studio shell, realistic pre-furnished bedroom (4.8m × 4.2m × 2.8m), PBR materials, lighting, camera controls, automatic wall cutaway, top-down view, WebXR smoke check, asset manifest |
+| **v0.1.0** | High-Fidelity Visual Foundation | `verified` | Browser-native React + Three.js studio shell, realistic pre-furnished bedroom (4.8m × 4.2m × 2.8m), PBR materials, lighting, camera controls, automatic wall cutaway, top-down view, WebXR smoke check, asset manifest |
 | **v0.2.0** | Interactive Interior Editor | `planned` | Searchable catalog with thumbnails, select/move/rotate/add/remove/duplicate furniture, grid snapping, boundary clamping, Undo/Redo command stack, local autosave |
 | **v0.3.0** | Dynamic Room Geometry | `planned` | Configurable room width/length/height/wall thickness, multi-door & multi-window support on all 4 walls, deterministic wall decomposition, ceiling toggle, transactional resize |
 | **v0.4.0** | Spatial Intelligence Engine | `planned` | Oriented footprints, SAT collision detection, clearance zones, walkable floor grid, per-door BFS reachability, circulation overlays, ergonomic heuristic metrics |
@@ -28,7 +28,7 @@ Status definitions:
 
 ## Detailed Release Milestones
 
-### v0.1.0 — High-Fidelity Visual Foundation (`planned`)
+### v0.1.0 — High-Fidelity Visual Foundation (`verified`)
 - React + TypeScript + Vite + Tailwind + Zustand application foundation
 - Studio UI layout (top bar, left info/catalog preview or inspector-ready shell with only functional controls exposed, central 3D viewport, right selection/room summary)
 - Coherent modern bedroom (`4.8 m × 4.2 m × 2.8 m`) with realistic bundled GLB furniture, oak flooring, neutral walls, bedding, rug, curtains, plant, decorative lighting
