@@ -6,10 +6,7 @@ import {
 } from '../geometry/wallFrame';
 import type { ProjectDocument, RoomOpening } from '../types/room';
 import { DEFAULT_SPATIAL_CONFIG } from './config';
-import {
-  computeVerticalOverlap,
-  pointToOBBDistance,
-} from './obb';
+import { computeVerticalOverlap, pointToOBBDistance } from './obb';
 import type {
   CirculationGridMetrics,
   ClearanceZoneSpec,
@@ -17,38 +14,42 @@ import type {
   SpatialAnalysisConfig,
 } from './types';
 
-const NEIGHBOR_OFFSETS: readonly [number, number, boolean][] = [
-  [1, 0, false],
-  [-1, 0, false],
-  [0, 1, false],
-  [0, -1, false],
-  [1, 1, true],
-  [-1, 1, true],
-  [1, -1, true],
-  [-1, -1, true],
+// Strictly 4-connected orthogonal grid traversal steps (no diagonal corner cutting possible)
+const ORTHO_OFFSETS: readonly [number, number][] = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
 ];
 
+export interface CirculationAnalysisOptions {
+  /** Whether to run multi-source shortest-path BFS reconstruction for clearance target zones (default true). */
+  computePaths?: boolean;
+}
+
 /**
- * Deterministic 2D occupancy grid & per-doorway 8-connected BFS circulation analyzer.
+ * Deterministic 2D occupancy grid & 4-connected orthogonal BFS circulation analyzer.
  *
  * Explicit grid invariants & documented limitations:
  * - Grid resolution defaults to `cellSize = 0.10 m`; perimeter cells clamp strictly to
  *   `[0, width] x [0, length]` with exact clipped cell areas so estimated areas NEVER
  *   exceed true floor area (`width * length`).
- * - Solid floor occupancy uses union bitmask across non-rug obstacles (overlapping items are
- *   counted once).
+ * - Obstacle rasterization is restricted strictly to each obstacle's padded world AABB window.
+ * - Solid floor occupancy uses a union bitmask across non-rug obstacles (overlapping items count once).
  * - Walkable clearance uses cell-center distance to obstacle OBBs (`>= humanRadius = 0.22 m`,
  *   or `0.44 m` body envelope), subject to `±0.5 * cellSize` (`±0.05 m`) grid quantization.
- * - Independent per-door BFS traversal requires O(D * rows * cols) operations across D doors.
- * - Reconstructed paths are unweighted minimum-step 8-connected paths (`metricType: 'grid-minimum-step-path'`),
- *   strictly preventing diagonal corner cutting through occupied/unwalkable cells.
+ * - Connectivity & per-doorway reachability derive from a single 4-connected component labeling pass.
+ * - Reconstructed routes (`metricType: 'grid-minimum-step-path'`) are unweighted shortest grid paths
+ *   under four-connected orthogonal traversal, NOT exact continuous-space shortest paths.
  */
 export function analyzeRoomCirculation(
   project: ProjectDocument,
   obbMap: Map<string, OBB2D>,
   furnitureClearanceZones: ClearanceZoneSpec[],
   config: SpatialAnalysisConfig = DEFAULT_SPATIAL_CONFIG,
+  options: CirculationAnalysisOptions = {},
 ): CirculationGridMetrics {
+  const computePaths = options.computePaths ?? true;
   const { width, length, height } = project.dimensions;
   const s = config.gridCellSize;
   const cols = Math.max(1, Math.ceil(width / s - 1e-9));
@@ -66,7 +67,37 @@ export function analyzeRoomCirculation(
   const occupiedMask = new Uint8Array(count);
   const walkableMask = new Uint8Array(count);
 
-  // Collect floor-occupying obstacles and head-height traversal barriers
+  // Precompute geometry per cell once and initialize perimeter-cleared walkable bounds
+  const rowWidths = new Float32Array(cols);
+  for (let c = 0; c < cols; c++) {
+    const x0 = c * s;
+    const x1 = Math.min(width, (c + 1) * s);
+    rowWidths[c] = Math.max(0, x1 - x0);
+  }
+
+  for (let r = 0; r < rows; r++) {
+    const z0 = r * s;
+    const z1 = Math.min(length, (r + 1) * s);
+    const dz = Math.max(0, z1 - z0);
+    const cz = z0 + dz * 0.5;
+    const zInsideWallBuffer = cz >= rHuman - 1e-4 && cz <= length - rHuman + 1e-4;
+    const rowBase = r * cols;
+
+    for (let c = 0; c < cols; c++) {
+      const x0 = c * s;
+      const dx = rowWidths[c]!;
+      const cx = x0 + dx * 0.5;
+      const idx = rowBase + c;
+      cellCentersX[idx] = cx;
+      cellCentersZ[idx] = cz;
+      cellAreas[idx] = dx * dz;
+      if (zInsideWallBuffer && cx >= rHuman - 1e-4 && cx <= width - rHuman + 1e-4) {
+        walkableMask[idx] = 1;
+      }
+    }
+  }
+
+  // Collect floor-occupying obstacles & head-height traversal barriers once, then rasterize ONLY inside local AABB windows
   const floorObstacles: OBB2D[] = [];
   const traversalObstacles: OBB2D[] = [];
 
@@ -77,72 +108,58 @@ export function analyzeRoomCirculation(
     if (cat.isFloorCover || cat.placementType === 'opening' || cat.placementType === 'surface') {
       continue;
     }
-    const touchesFloorZone = computeVerticalOverlap(obb.yRange, [0, 1.5]) > config.verticalOverlapTolerance;
-    if (touchesFloorZone) {
+
+    if (computeVerticalOverlap(obb.yRange, [0, 1.5]) > config.verticalOverlapTolerance) {
       floorObstacles.push(obb);
+      const cMin = Math.max(0, Math.floor((obb.bounds.minX - 1e-4) / s));
+      const cMax = Math.min(cols - 1, Math.floor((obb.bounds.maxX + 1e-4) / s));
+      const rMin = Math.max(0, Math.floor((obb.bounds.minZ - 1e-4) / s));
+      const rMax = Math.min(rows - 1, Math.floor((obb.bounds.maxZ + 1e-4) / s));
+      for (let r = rMin; r <= rMax; r++) {
+        const rowBase = r * cols;
+        const cz = cellCentersZ[rowBase]!;
+        for (let c = cMin; c <= cMax; c++) {
+          const idx = rowBase + c;
+          if (occupiedMask[idx]) continue;
+          if (pointToOBBDistance(cellCentersX[idx]!, cz, obb) <= 1e-4) {
+            occupiedMask[idx] = 1;
+          }
+        }
+      }
     }
-    const hitsHumanEnvelope =
+
+    if (
       computeVerticalOverlap(obb.yRange, [0, config.humanHeightEnvelope]) >
-      config.verticalOverlapTolerance;
-    if (hitsHumanEnvelope) {
+      config.verticalOverlapTolerance
+    ) {
       traversalObstacles.push(obb);
+      const pad = rHuman + 1e-4;
+      const cMin = Math.max(0, Math.floor((obb.bounds.minX - pad) / s));
+      const cMax = Math.min(cols - 1, Math.floor((obb.bounds.maxX + pad) / s));
+      const rMin = Math.max(0, Math.floor((obb.bounds.minZ - pad) / s));
+      const rMax = Math.min(rows - 1, Math.floor((obb.bounds.maxZ + pad) / s));
+      for (let r = rMin; r <= rMax; r++) {
+        const rowBase = r * cols;
+        const cz = cellCentersZ[rowBase]!;
+        for (let c = cMin; c <= cMax; c++) {
+          const idx = rowBase + c;
+          if (!walkableMask[idx]) continue;
+          if (pointToOBBDistance(cellCentersX[idx]!, cz, obb) < rHuman - 1e-4) {
+            walkableMask[idx] = 0;
+          }
+        }
+      }
     }
   }
 
   let occupiedFloorArea = 0;
   let walkableFloorArea = 0;
-
-  for (let r = 0; r < rows; r++) {
-    const z0 = r * s;
-    const z1 = Math.min(length, (r + 1) * s);
-    const dz = Math.max(0, z1 - z0);
-    const cz = z0 + dz * 0.5;
-
-    for (let c = 0; c < cols; c++) {
-      const x0 = c * s;
-      const x1 = Math.min(width, (c + 1) * s);
-      const dx = Math.max(0, x1 - x0);
-      const cx = x0 + dx * 0.5;
-      const area = dx * dz;
-      const idx = r * cols + c;
-
-      cellCentersX[idx] = cx;
-      cellCentersZ[idx] = cz;
-      cellAreas[idx] = area;
-
-      let occupied = false;
-      for (const obs of floorObstacles) {
-        if (pointToOBBDistance(cx, cz, obs) <= 1e-4) {
-          occupied = true;
-          break;
-        }
-      }
-      if (occupied) {
-        occupiedMask[idx] = 1;
-        occupiedFloorArea += area;
-      }
-
-      // Check perimeter inset & OBB dilation for human body traversal envelope
-      let walkable =
-        cx >= rHuman - 1e-4 &&
-        cx <= width - rHuman + 1e-4 &&
-        cz >= rHuman - 1e-4 &&
-        cz <= length - rHuman + 1e-4;
-
-      if (walkable) {
-        for (const obs of traversalObstacles) {
-          if (pointToOBBDistance(cx, cz, obs) < rHuman - 1e-4) {
-            walkable = false;
-            break;
-          }
-        }
-      }
-
-      if (walkable) {
-        walkableMask[idx] = 1;
-        walkableFloorArea += area;
-        cellStates[idx] = 1;
-      }
+  for (let i = 0; i < count; i++) {
+    const area = cellAreas[i]!;
+    if (occupiedMask[i]) occupiedFloorArea += area;
+    if (walkableMask[i]) {
+      walkableFloorArea += area;
+      cellStates[i] = 1;
     }
   }
 
@@ -152,6 +169,39 @@ export function analyzeRoomCirculation(
     Math.round((totalFloorAreaM2 - occupiedFloorAreaEstimateM2) * 1000) / 1000,
   );
   const walkableFloorAreaEstimateM2 = Math.round(walkableFloorArea * 1000) / 1000;
+
+  // Single 4-connected component labeling pass across walkableMask -> yields component count & sizes once!
+  const queue = new Int32Array(count);
+  const componentId = new Int32Array(count);
+  const componentSizes: number[] = [0]; // 1-indexed component sizes
+  let componentCount = 0;
+
+  for (let i = 0; i < count; i++) {
+    if (!walkableMask[i] || componentId[i] !== 0) continue;
+    componentCount++;
+    const cid = componentCount;
+    let head = 0;
+    let tail = 0;
+    componentId[i] = cid;
+    queue[tail++] = i;
+
+    while (head < tail) {
+      const cur = queue[head++]!;
+      const cr = (cur / cols) | 0;
+      const cc = cur - cr * cols;
+      for (let k = 0; k < 4; k++) {
+        const [dc, dr] = ORTHO_OFFSETS[k]!;
+        const nc = cc + dc;
+        const nr = cr + dr;
+        if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+        const nIdx = nr * cols + nc;
+        if (componentId[nIdx] !== 0 || !walkableMask[nIdx]) continue;
+        componentId[nIdx] = cid;
+        queue[tail++] = nIdx;
+      }
+    }
+    componentSizes.push(tail);
+  }
 
   const doors = project.openings.filter((o) => o.kind === 'door');
   if (doors.length === 0) {
@@ -172,7 +222,7 @@ export function analyzeRoomCirculation(
       accessibleWalkableRatio: null,
       accessibleFreeFloorRatio: null,
       blockedDoorIds: [],
-      disconnectedRegionCount: countWalkableComponents(rows, cols, walkableMask),
+      disconnectedRegionCount: componentCount,
       doorConnectivity: [],
       reachableFurnitureZoneIds: [],
       unreachableFurnitureZoneIds: furnitureClearanceZones.map((z) => z.id),
@@ -214,18 +264,16 @@ export function analyzeRoomCirculation(
     };
   }
 
-  // Independent per-doorway BFS: O(D * rows * cols)
-  const queue = new Int32Array(count);
-  const perDoorVisited = new Map<string, Uint8Array>();
-  const perDoorParent = new Map<string, Int32Array>();
-  const unionReachable = new Uint8Array(count);
+  // Extract each doorway's valid throat seeds ONCE and derive reachability from componentId
+  const doorSeedLists: number[][] = [];
+  const doorCompSets: Set<number>[] = [];
+  const reachableCompMask = new Uint8Array(componentCount + 1);
   const allSeedsMask = new Uint8Array(count);
   const blockedDoorIds: string[] = [];
   const perDoorReachableCounts: Record<string, number> = {};
 
-  for (const door of doors) {
-    const visited = new Uint8Array(count);
-    const parent = new Int32Array(count).fill(-1);
+  for (let dIdx = 0; dIdx < doors.length; dIdx++) {
+    const door = doors[dIdx]!;
     const seeds = extractDoorThroatSeeds({
       door,
       dimensions: project.dimensions,
@@ -238,65 +286,36 @@ export function analyzeRoomCirculation(
       rHuman,
       height,
     });
+    doorSeedLists.push(seeds);
 
+    const comps = new Set<number>();
     if (seeds.length === 0) {
       blockedDoorIds.push(door.id);
-      perDoorVisited.set(door.id, visited);
-      perDoorParent.set(door.id, parent);
+      doorCompSets.push(comps);
       perDoorReachableCounts[door.id] = 0;
       continue;
     }
 
-    let head = 0;
-    let tail = 0;
-    for (const seedIdx of seeds) {
-      if (!visited[seedIdx]) {
-        visited[seedIdx] = 1;
-        allSeedsMask[seedIdx] = 1;
-        queue[tail++] = seedIdx;
+    let reachableCount = 0;
+    for (const sIdx of seeds) {
+      allSeedsMask[sIdx] = 1;
+      const cid = componentId[sIdx]!;
+      if (cid > 0 && !comps.has(cid)) {
+        comps.add(cid);
+        reachableCompMask[cid] = 1;
+        reachableCount += componentSizes[cid]!;
       }
     }
-
-    let reachedCount = 0;
-    while (head < tail) {
-      const cur = queue[head++]!;
-      reachedCount++;
-      unionReachable[cur] = 1;
-      const cr = Math.floor(cur / cols);
-      const cc = cur % cols;
-
-      for (const [dc, dr, diag] of NEIGHBOR_OFFSETS) {
-        const nc = cc + dc;
-        const nr = cr + dr;
-        if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
-        const nIdx = nr * cols + nc;
-        if (visited[nIdx] || !walkableMask[nIdx]) continue;
-        // Strict anti-corner-cutting check for diagonal steps
-        if (diag) {
-          if (!walkableMask[cr * cols + nc] || !walkableMask[nr * cols + cc]) {
-            continue;
-          }
-        }
-        visited[nIdx] = 1;
-        parent[nIdx] = cur;
-        queue[tail++] = nIdx;
-      }
-    }
-
-    perDoorVisited.set(door.id, visited);
-    perDoorParent.set(door.id, parent);
-    perDoorReachableCounts[door.id] = reachedCount;
+    doorCompSets.push(comps);
+    perDoorReachableCounts[door.id] = reachableCount;
   }
 
   let accessibleArea = 0;
   for (let i = 0; i < count; i++) {
-    if (allSeedsMask[i]) {
-      cellStates[i] = 3;
-      accessibleArea += cellAreas[i]!;
-    } else if (unionReachable[i]) {
-      cellStates[i] = 2;
-      accessibleArea += cellAreas[i]!;
-    }
+    const cid = componentId[i]!;
+    if (cid === 0 || !reachableCompMask[cid]) continue;
+    accessibleArea += cellAreas[i]!;
+    cellStates[i] = allSeedsMask[i] ? 3 : 2;
   }
 
   const accessibleFloorAreaEstimateM2 = Math.round(accessibleArea * 1000) / 1000;
@@ -309,88 +328,135 @@ export function analyzeRoomCirculation(
       ? Math.min(1, Math.round((accessibleFloorAreaEstimateM2 / freeFloorAreaEstimateM2) * 1000) / 1000)
       : 0;
 
-  // Multi-door connectivity: door A & door B connected iff some seed of door B is visited by door A
-  const doorSeedSets = new Map<string, number[]>();
-  for (const door of doors) {
-    doorSeedSets.set(
-      door.id,
-      extractDoorThroatSeeds({
-        door,
-        dimensions: project.dimensions,
-        rows,
-        cols,
-        cellCentersX,
-        cellCentersZ,
-        walkableMask,
-        traversalObstacles,
-        rHuman,
-        height,
-      }),
-    );
-  }
-
+  // Multi-door O(1) connectivity lookup across labeled walkable components
+  const doorIndexById = new Map<string, number>();
+  doors.forEach((d, idx) => doorIndexById.set(d.id, idx));
   const doorConnectivity = computeDoorPairs(doors, (dA, dB) => {
-    const visA = perDoorVisited.get(dA.id);
-    const seedsB = doorSeedSets.get(dB.id) ?? [];
-    if (!visA || seedsB.length === 0) return false;
-    return seedsB.some((sIdx) => visA[sIdx] === 1);
+    const compsA = doorCompSets[doorIndexById.get(dA.id)!]!;
+    const compsB = doorCompSets[doorIndexById.get(dB.id)!]!;
+    if (compsA.size === 0 || compsB.size === 0) return false;
+    for (const cid of compsA) {
+      if (compsB.has(cid)) return true;
+    }
+    return false;
   });
 
-  // Reachability of furniture clearance zones + minimum-step paths
+  // Target zone reachability (plus single multi-source 4-connected BFS when detailed shortest paths are requested)
   const reachableFurnitureZoneIds: string[] = [];
   const unreachableFurnitureZoneIds: string[] = [];
   const sampledPaths: CirculationGridMetrics['sampledPaths'] = [];
 
-  for (const zone of furnitureClearanceZones) {
-    let bestDoorId: string | null = null;
-    let bestCellIdx = -1;
-    let bestStepCount = Infinity;
+  if (!computePaths || furnitureClearanceZones.length === 0) {
+    // Fast O(Z * bbox) component-based reachability classification without BFS allocation
+    for (const zone of furnitureClearanceZones) {
+      const zPad = 0.05;
+      const cMin = Math.max(0, Math.floor((zone.obb.bounds.minX - zPad) / s));
+      const cMax = Math.min(cols - 1, Math.floor((zone.obb.bounds.maxX + zPad) / s));
+      const rMin = Math.max(0, Math.floor((zone.obb.bounds.minZ - zPad) / s));
+      const rMax = Math.min(rows - 1, Math.floor((zone.obb.bounds.maxZ + zPad) / s));
+      let reached = false;
+      for (let r = rMin; r <= rMax && !reached; r++) {
+        const rowBase = r * cols;
+        const cz = cellCentersZ[rowBase]!;
+        for (let c = cMin; c <= cMax; c++) {
+          const idx = rowBase + c;
+          const cid = componentId[idx]!;
+          if (cid === 0 || !reachableCompMask[cid]) continue;
+          if (pointToOBBDistance(cellCentersX[idx]!, cz, zone.obb) <= zPad) {
+            reached = true;
+            break;
+          }
+        }
+      }
+      if (reached) reachableFurnitureZoneIds.push(zone.id);
+      else unreachableFurnitureZoneIds.push(zone.id);
+    }
+  } else {
+    // Single multi-source 4-connected unweighted BFS across ALL door seeds -> exact min-step path from nearest door!
+    const dist = new Int32Array(count).fill(-1);
+    const parent = new Int32Array(count).fill(-1);
+    const sourceDoorIdx = new Int16Array(count).fill(-1);
 
-    for (let i = 0; i < count; i++) {
-      if (!unionReachable[i]) continue;
-      if (pointToOBBDistance(cellCentersX[i]!, cellCentersZ[i]!, zone.obb) <= 0.05) {
-        // Pick minimum-step path across valid doors
-        for (const door of doors) {
-          const vis = perDoorVisited.get(door.id);
-          const par = perDoorParent.get(door.id);
-          if (!vis || !par || !vis[i]) continue;
-          let steps = 0;
-          let cur = i;
-          while (cur !== -1 && steps < count) {
-            cur = par[cur]!;
-            steps++;
-          }
-          if (steps < bestStepCount) {
-            bestStepCount = steps;
-            bestCellIdx = i;
-            bestDoorId = door.id;
-          }
+    let head = 0;
+    let tail = 0;
+    for (let dIdx = 0; dIdx < doors.length; dIdx++) {
+      for (const sIdx of doorSeedLists[dIdx]!) {
+        if (dist[sIdx] === -1) {
+          dist[sIdx] = 0;
+          sourceDoorIdx[sIdx] = dIdx;
+          queue[tail++] = sIdx;
         }
       }
     }
 
-    if (bestDoorId && bestCellIdx !== -1) {
-      reachableFurnitureZoneIds.push(zone.id);
-      const par = perDoorParent.get(bestDoorId)!;
-      const revPoints: [number, number][] = [];
-      let cur = bestCellIdx;
-      let guard = 0;
-      while (cur !== -1 && guard < count) {
-        revPoints.push([cellCentersX[cur]!, cellCentersZ[cur]!]);
-        cur = par[cur]!;
-        guard++;
+    while (head < tail) {
+      const cur = queue[head++]!;
+      const nextDist = dist[cur]! + 1;
+      const dOrigin = sourceDoorIdx[cur]!;
+      const cr = (cur / cols) | 0;
+      const cc = cur - cr * cols;
+
+      for (let k = 0; k < 4; k++) {
+        const [dc, dr] = ORTHO_OFFSETS[k]!;
+        const nc = cc + dc;
+        const nr = cr + dr;
+        if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+        const nIdx = nr * cols + nc;
+        if (!walkableMask[nIdx] || dist[nIdx] !== -1) continue;
+        dist[nIdx] = nextDist;
+        parent[nIdx] = cur;
+        sourceDoorIdx[nIdx] = dOrigin;
+        queue[tail++] = nIdx;
       }
-      revPoints.reverse();
-      sampledPaths.push({
-        targetZoneId: zone.id,
-        targetLabel: `${zone.sourceLabel} (${zone.zoneType})`,
-        doorId: bestDoorId,
-        stepCount: Math.max(0, revPoints.length - 1),
-        metricType: 'grid-minimum-step-path',
-        points: revPoints,
-      });
-    } else {
-      unreachableFurnitureZoneIds.push(zone.id);
+    }
+
+    for (const zone of furnitureClearanceZones) {
+      const zPad = 0.05;
+      const cMin = Math.max(0, Math.floor((zone.obb.bounds.minX - zPad) / s));
+      const cMax = Math.min(cols - 1, Math.floor((zone.obb.bounds.maxX + zPad) / s));
+      const rMin = Math.max(0, Math.floor((zone.obb.bounds.minZ - zPad) / s));
+      const rMax = Math.min(rows - 1, Math.floor((zone.obb.bounds.maxZ + zPad) / s));
+
+      let bestCellIdx = -1;
+      let bestStepCount = Infinity;
+
+      for (let r = rMin; r <= rMax; r++) {
+        const rowBase = r * cols;
+        const cz = cellCentersZ[rowBase]!;
+        for (let c = cMin; c <= cMax; c++) {
+          const idx = rowBase + c;
+          const dVal = dist[idx]!;
+          if (dVal < 0 || dVal >= bestStepCount) continue;
+          if (pointToOBBDistance(cellCentersX[idx]!, cz, zone.obb) <= zPad) {
+            bestStepCount = dVal;
+            bestCellIdx = idx;
+          }
+        }
+      }
+
+      if (bestCellIdx !== -1) {
+        reachableFurnitureZoneIds.push(zone.id);
+        const bestDoor = doors[sourceDoorIdx[bestCellIdx]!]!;
+        const revPoints: [number, number][] = [];
+        let cur = bestCellIdx;
+        let guard = 0;
+        while (cur !== -1 && guard <= count) {
+          revPoints.push([cellCentersX[cur]!, cellCentersZ[cur]!]);
+          cur = parent[cur]!;
+          guard++;
+        }
+        revPoints.reverse();
+        sampledPaths.push({
+          targetZoneId: zone.id,
+          targetLabel: `${zone.sourceLabel} (${zone.zoneType})`,
+          doorId: bestDoor.id,
+          stepCount: bestStepCount,
+          metricType: 'grid-minimum-step-path',
+          points: revPoints,
+        });
+      } else {
+        unreachableFurnitureZoneIds.push(zone.id);
+      }
     }
   }
 
@@ -410,7 +476,7 @@ export function analyzeRoomCirculation(
     accessibleWalkableRatio,
     accessibleFreeFloorRatio,
     blockedDoorIds,
-    disconnectedRegionCount: countWalkableComponents(rows, cols, walkableMask),
+    disconnectedRegionCount: componentCount,
     doorConnectivity,
     reachableFurnitureZoneIds,
     unreachableFurnitureZoneIds,
@@ -458,8 +524,7 @@ function extractDoorThroatSeeds(params: {
   const uMax = end - rHuman * 0.6;
   if (uMax < uMin) return [];
 
-  // Scan doorway threshold throat band (w in [0 .. 0.36 m]) and verify obstacle clearance AND
-  // immediate step into interior walkableMask without jumping over obstacles!
+  // Scan doorway threshold throat band (w in [0 .. 0.36 m]) and verify obstacle clearance
   const throatMinPt = wallLocalToWorld(frame, uMin, 0, 0);
   const throatMaxPt = wallLocalToWorld(frame, uMax, 0, 0.36);
   const boxMinX = Math.max(0, Math.min(throatMinPt[0], throatMaxPt[0]) - 0.15);
@@ -467,15 +532,18 @@ function extractDoorThroatSeeds(params: {
   const boxMinZ = Math.max(0, Math.min(throatMinPt[2], throatMaxPt[2]) - 0.15);
   const boxMaxZ = Math.min(dimensions.length, Math.max(throatMinPt[2], throatMaxPt[2]) + 0.15);
 
-  const cStart = Math.max(0, Math.floor(boxMinX / (dimensions.width / cols)) - 1);
-  const cEnd = Math.min(cols - 1, Math.ceil(boxMaxX / (dimensions.width / cols)) + 1);
-  const rStart = Math.max(0, Math.floor(boxMinZ / (dimensions.length / rows)) - 1);
-  const rEnd = Math.min(rows - 1, Math.ceil(boxMaxZ / (dimensions.length / rows)) + 1);
+  const cellW = dimensions.width / cols;
+  const cellH = dimensions.length / rows;
+  const cStart = Math.max(0, Math.floor(boxMinX / cellW) - 1);
+  const cEnd = Math.min(cols - 1, Math.ceil(boxMaxX / cellW) + 1);
+  const rStart = Math.max(0, Math.floor(boxMinZ / cellH) - 1);
+  const rEnd = Math.min(rows - 1, Math.ceil(boxMaxZ / cellH) + 1);
 
   const seeds: number[] = [];
   for (let r = rStart; r <= rEnd; r++) {
+    const rowBase = r * cols;
     for (let c = cStart; c <= cEnd; c++) {
-      const idx = r * cols + c;
+      const idx = rowBase + c;
       if (!walkableMask[idx]) continue;
 
       const cx = cellCentersX[idx]!;
@@ -487,7 +555,7 @@ function extractDoorThroatSeeds(params: {
 
       if (u < uMin || u > uMax || w < 0 || w > 0.36) continue;
 
-      // Verify straight physical throat entry from w = 0.05m to (cx, cz) has zero obstacles inside humanRadius
+      // Verify straight physical throat entry from w = 0.08m to (cx, cz) has zero obstacles inside humanRadius
       const entryWorld = wallLocalToWorld(frame, u, 0, 0.08);
       let throatBlocked = false;
       for (const obs of traversalObstacles) {
@@ -503,40 +571,6 @@ function extractDoorThroatSeeds(params: {
   }
 
   return seeds;
-}
-
-function countWalkableComponents(rows: number, cols: number, walkableMask: Uint8Array): number {
-  const count = rows * cols;
-  const visited = new Uint8Array(count);
-  const queue = new Int32Array(count);
-  let components = 0;
-
-  for (let i = 0; i < count; i++) {
-    if (!walkableMask[i] || visited[i]) continue;
-    components++;
-    let head = 0;
-    let tail = 0;
-    visited[i] = 1;
-    queue[tail++] = i;
-
-    while (head < tail) {
-      const cur = queue[head++]!;
-      const cr = Math.floor(cur / cols);
-      const cc = cur % cols;
-      for (const [dc, dr, diag] of NEIGHBOR_OFFSETS) {
-        const nc = cc + dc;
-        const nr = cr + dr;
-        if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
-        const nIdx = nr * cols + nc;
-        if (visited[nIdx] || !walkableMask[nIdx]) continue;
-        if (diag && (!walkableMask[cr * cols + nc] || !walkableMask[nr * cols + cc])) continue;
-        visited[nIdx] = 1;
-        queue[tail++] = nIdx;
-      }
-    }
-  }
-
-  return components;
 }
 
 function computeDoorPairs(

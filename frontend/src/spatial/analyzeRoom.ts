@@ -1,7 +1,7 @@
 import { getCatalogItem, getEffectiveDimensions } from '../catalog/furnitureCatalog';
 import { getCatalogFootprint, validateAndResolvePlacement } from '../geometry/bounds';
 import type { FurnitureInstance, ProjectDocument } from '../types/room';
-import { analyzeRoomCirculation } from './circulationGrid';
+import { analyzeRoomCirculation, type CirculationAnalysisOptions } from './circulationGrid';
 import {
   evaluateDoorwayZones,
   evaluateFurnitureClearanceZones,
@@ -55,8 +55,10 @@ export function buildSpatialRevisionKey(
 export function analyzeRoomSpatial(
   project: ProjectDocument,
   config: SpatialAnalysisConfig = DEFAULT_SPATIAL_CONFIG,
+  options?: CirculationAnalysisOptions,
 ): SpatialAnalysisReport {
-  const revisionKey = buildSpatialRevisionKey(project, config);
+  const computePaths = options?.computePaths ?? true;
+  const revisionKey = `${buildSpatialRevisionKey(project, config)}|paths:${computePaths ? 1 : 0}`;
   const cached = reportCache.get(revisionKey);
   if (cached) return cached;
 
@@ -73,7 +75,9 @@ export function analyzeRoomSpatial(
     config,
   );
 
-  const circulation = analyzeRoomCirculation(project, obbMap, furnitureZones, config);
+  const circulation = analyzeRoomCirculation(project, obbMap, furnitureZones, config, {
+    computePaths,
+  });
 
   const { violations, ergonomics } = buildViolationsAndScorecard({
     project,

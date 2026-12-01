@@ -51,19 +51,24 @@ function evaluateDeskChairNesting(
   }
 
   // Upper backrest sub-volume sits on rear half (negative local Z) above desk undersideHeight
-  const chairBackSub = {
-    minX: -chairCat.footprint.halfWidth * 0.9,
-    maxX: chairCat.footprint.halfWidth * 0.9,
-    minY: dc.undersideHeight * desk.scale[1],
-    maxY: chairCat.dimensions.height,
-    minZ: -chairCat.footprint.halfDepth,
-    maxZ: -chairCat.footprint.halfDepth * 0.25,
-  };
-  const chairBackOBB = getLocalSubVolumeOBB(chair, chairBackSub);
+  const scaledDeskUndersideY = dc.undersideHeight * desk.scale[1];
+  const chairTotalHeight = chairCat.dimensions.height * chair.scale[1];
+  const chairBackSub =
+    chairTotalHeight > scaledDeskUndersideY + config.verticalOverlapTolerance
+      ? {
+          minX: -chairCat.footprint.halfWidth * 0.9,
+          maxX: chairCat.footprint.halfWidth * 0.9,
+          minY: scaledDeskUndersideY / chair.scale[1],
+          maxY: chairCat.dimensions.height,
+          minZ: -chairCat.footprint.halfDepth,
+          maxZ: -chairCat.footprint.halfDepth * 0.25,
+        }
+      : null;
+  const chairBackOBB = chairBackSub ? getLocalSubVolumeOBB(chair, chairBackSub) : null;
 
   for (const sub of dc.solidSubVolumes) {
     const subOBB = getLocalSubVolumeOBB(desk, sub);
-    // Test lower chair seat/frame vs pedestal/back/leg sub-volumes (skip Desktop which is at Y=[0.70..0.72])
+    // Test lower chair seat/frame vs pedestal/back/leg sub-volumes (skip Desktop which sits at >= undersideHeight)
     if (sub.minY < dc.undersideHeight - config.verticalOverlapTolerance) {
       const satLower = testOBBSAT(chairOBB, subOBB, config.horizontalTolerance);
       if (satLower.intersects) {
@@ -73,7 +78,7 @@ function evaluateDeskChairNesting(
           detail: `${chair.label} intersects ${desk.label} (${sub.label}).`,
         };
       }
-    } else {
+    } else if (chairBackOBB) {
       // Test tall backrest against desktop slab
       const satBack = testOBBSAT(chairBackOBB, subOBB, config.horizontalTolerance);
       if (satBack.intersects) {
@@ -86,12 +91,16 @@ function evaluateDeskChairNesting(
     }
   }
 
-  // Verify chair sits reasonably on the open front working side and within max insertion depth
+  // Verify chair sits on the open front working side relative to desk OBB center and within max tuck depth
+  const deskOBB = getFurnitureOBB(desk, deskCat);
+  if (!deskOBB) {
+    return { valid: false, depth: 0, detail: 'Invalid desk footprint geometry.' };
+  }
   const deskFrontWorld = localDirectionToWorld(dc.frontDirection, desk.rotationY);
-  const fullSAT = testOBBSAT(getFurnitureOBB(desk, deskCat)!, chairOBB, config.horizontalTolerance);
+  const fullSAT = testOBBSAT(deskOBB, chairOBB, config.horizontalTolerance);
   const offsetDot =
-    (chairOBB.center[0] - desk.position[0]) * deskFrontWorld[0] +
-    (chairOBB.center[1] - desk.position[2]) * deskFrontWorld[1];
+    (chairOBB.center[0] - deskOBB.center[0]) * deskFrontWorld[0] +
+    (chairOBB.center[1] - deskOBB.center[1]) * deskFrontWorld[1];
 
   if (offsetDot <= 0 || fullSAT.penetrationDepth > config.deskChairMaxInsertionDepth) {
     return {
@@ -156,7 +165,13 @@ export function evaluateCollisionPair(
 
   // Horizontal OBBs overlap strictly (> horizontalTolerance): evaluate vertical intervals & relationships
   const vOverlap = computeVerticalOverlap(firstOBB.yRange, secondOBB.yRange);
-  if (vOverlap <= config.verticalOverlapTolerance) {
+  const involvesCeilingFixture =
+    firstCat.placementType === 'ceiling' || secondCat.placementType === 'ceiling';
+  const effectiveVertMinOverlap = involvesCeilingFixture
+    ? -0.03 // Require >= 3 cm headroom clearance beneath suspended ceiling fixtures
+    : config.verticalOverlapTolerance;
+
+  if (vOverlap <= effectiveVertMinOverlap) {
     // Support-parent check when vertical touch aligns
     if (first.supportId === second.id || second.supportId === first.id) {
       return {

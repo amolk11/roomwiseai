@@ -90,7 +90,7 @@ export const DEFAULT_BEDROOM_PROJECT: ProjectDocument = validateProjectDocument(
       id: 'wardrobe-north-01',
       catalogId: 'wardrobe',
       label: 'Double Wardrobe',
-      position: [1.48, 0, 3.88],
+      position: [1.36, 0, 3.88],
       rotationY: Math.PI,
       scale: [1, 1, 1],
     },
@@ -195,4 +195,19 @@ export const DEFAULT_BEDROOM_PROJECT: ProjectDocument = validateProjectDocument(
       },
     },
   ],
+});
+
+/**
+ * Retained pre-v0.4.0 conflicting bedroom regression fixture (`wardrobe-north-01` at X = 1.48 m),
+ * preserving the original ~0.09 m overlap with `curtains-north-left` for conflict & repair tests.
+ */
+export const LEGACY_DEFAULT_BEDROOM_CONFLICT_FIXTURE: ProjectDocument = validateProjectDocument({
+  ...DEFAULT_BEDROOM_PROJECT,
+  id: 'legacy-conflicting-bedroom-v030',
+  name: 'Legacy Conflicting Bedroom Fixture',
+  furniture: DEFAULT_BEDROOM_PROJECT.furniture.map((item) =>
+    item.id === 'wardrobe-north-01'
+      ? { ...item, position: [1.48, item.position[1], item.position[2]] }
+      : { ...item, position: [...item.position], scale: [...item.scale] },
+  ),
 });
