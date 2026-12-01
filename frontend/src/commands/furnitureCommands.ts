@@ -292,6 +292,10 @@ export class TransformFurnitureCommand implements EditorCommand {
   private readonly afterRotY: number;
   private readonly snapEnabled: boolean;
   private readonly policy: 'clamp' | 'reject';
+  private childBeforeSnapshots = new Map<
+    string,
+    { position: [number, number, number]; rotationY: number }
+  >();
 
   constructor(params: {
     targetId: string;
@@ -318,7 +322,22 @@ export class TransformFurnitureCommand implements EditorCommand {
   }
 
   undo(project: ProjectDocument): CommandResult {
-    return this.applyTransform(project, this.beforePos, this.beforeRotY, false);
+    const res = this.applyTransform(project, this.beforePos, this.beforeRotY, false);
+    if (!res.ok || this.childBeforeSnapshots.size === 0) {
+      return res;
+    }
+    // Restore exact child positions/rotations with zero floating-point drift across cycles
+    const next = cloneProjectDocument(res.nextProject);
+    next.furniture = next.furniture.map((item) => {
+      const snap = this.childBeforeSnapshots.get(item.id);
+      if (!snap) return item;
+      return {
+        ...item,
+        position: [...snap.position],
+        rotationY: snap.rotationY,
+      };
+    });
+    return { ...res, nextProject: next };
   }
 
   private applyTransform(
@@ -373,6 +392,17 @@ export class TransformFurnitureCommand implements EditorCommand {
     const dr = Math.abs(normalizeAngleRad(resolvedRot - current.rotationY));
     if (validate && dx < 1e-4 && dz < 1e-4 && dr < 1e-4) {
       return { ok: true, noOp: true, nextProject: project, nextSelectionId: current.id };
+    }
+
+    if (validate && this.childBeforeSnapshots.size === 0) {
+      for (const item of project.furniture) {
+        if (item.supportId === current.id) {
+          this.childBeforeSnapshots.set(item.id, {
+            position: [...item.position],
+            rotationY: item.rotationY,
+          });
+        }
+      }
     }
 
     const next = cloneProjectDocument(project);

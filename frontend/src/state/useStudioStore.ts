@@ -60,6 +60,7 @@ interface StudioState {
   editorFeedback: { kind: 'info' | 'warning' | 'error'; message: string } | null;
   saveStatus: SaveStatus;
   saveMessage: string | null;
+  autosaveProtected: boolean;
   canUndo: boolean;
   canRedo: boolean;
   undoLabel: string | null;
@@ -128,6 +129,20 @@ function syncHistoryFlags() {
 
 export const useStudioStore = create<StudioState>((set, get) => {
   const scheduleSave = (project: ProjectDocument) => {
+    if (get().autosaveProtected) {
+      pendingSaveProject = null;
+      if (saveTimer) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+      }
+      set({
+        saveStatus: 'error',
+        saveMessage:
+          'Newer-schema project in localStorage is protected from overwrite. Use Restore Default Bedroom to save locally.',
+      });
+      return;
+    }
+
     pendingSaveProject = project;
     set({ saveStatus: 'saving', saveMessage: null });
 
@@ -138,7 +153,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
       saveTimer = null;
       const toSave = pendingSaveProject;
       pendingSaveProject = null;
-      if (!toSave) return;
+      if (!toSave || get().autosaveProtected) return;
       const res = saveLocalProject(toSave);
       if (res.ok) {
         set({ saveStatus: 'saved', saveMessage: null });
@@ -181,6 +196,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
     editorFeedback: null,
     saveStatus: 'idle',
     saveMessage: null,
+    autosaveProtected: false,
     ...syncHistoryFlags(),
     shadowRefreshNonce: 1,
     metrics: null,
@@ -573,11 +589,18 @@ export const useStudioStore = create<StudioState>((set, get) => {
         editMode: 'select',
         isTransforming: false,
         transientTransform: null,
+        autosaveProtected: false,
         editorFeedback: { kind: 'info', message: 'Restored default bedroom.' },
         shadowRefreshNonce: prev.shadowRefreshNonce + 1,
         ...syncHistoryFlags(),
       }));
-      scheduleSave(res.nextProject);
+      // Explicit restore clears future-schema protection and saves immediately
+      const immediate = saveLocalProject(res.nextProject);
+      if (immediate.ok) {
+        set({ saveStatus: 'saved', saveMessage: null });
+      } else {
+        scheduleSave(res.nextProject);
+      }
       return true;
     },
 
@@ -590,15 +613,34 @@ export const useStudioStore = create<StudioState>((set, get) => {
           selectedItemId: null,
           saveStatus: 'restored',
           saveMessage: loaded.message ?? 'Restored local project.',
+          autosaveProtected: false,
           shadowRefreshNonce: prev.shadowRefreshNonce + 1,
           ...syncHistoryFlags(),
         }));
-      } else if (loaded.status === 'corrupt' || loaded.status === 'unsupported-version') {
+      } else if (loaded.status === 'unsupported-version') {
+        commandHistory.clear();
+        pendingSaveProject = null;
+        if (saveTimer) {
+          clearTimeout(saveTimer);
+          saveTimer = null;
+        }
+        set({
+          project: cloneProjectDocument(DEFAULT_BEDROOM_PROJECT),
+          saveStatus: 'error',
+          saveMessage: loaded.message ?? null,
+          autosaveProtected: true,
+          editorFeedback: loaded.message
+            ? { kind: 'warning', message: loaded.message }
+            : null,
+          ...syncHistoryFlags(),
+        });
+      } else if (loaded.status === 'corrupt') {
         commandHistory.clear();
         set({
           project: cloneProjectDocument(DEFAULT_BEDROOM_PROJECT),
           saveStatus: 'error',
           saveMessage: loaded.message ?? null,
+          autosaveProtected: false,
           editorFeedback: loaded.message
             ? { kind: 'warning', message: loaded.message }
             : null,
@@ -616,6 +658,10 @@ export const useStudioStore = create<StudioState>((set, get) => {
       if (saveTimer) {
         clearTimeout(saveTimer);
         saveTimer = null;
+      }
+      if (get().autosaveProtected) {
+        pendingSaveProject = null;
+        return;
       }
       if (pendingSaveProject) {
         const toSave = pendingSaveProject;
@@ -645,6 +691,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
         editorFeedback: null,
         saveStatus: 'idle',
         saveMessage: null,
+        autosaveProtected: false,
         ...syncHistoryFlags(),
       });
     },

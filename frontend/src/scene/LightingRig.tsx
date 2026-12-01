@@ -8,11 +8,16 @@ export function LightingRig() {
   const qualityProfile = useStudioStore((s) => s.qualityProfile);
   const viewMode = useStudioStore((s) => s.viewMode);
   const dimensions = useStudioStore((s) => s.project.dimensions);
+  const furniture = useStudioStore((s) => s.project.furniture);
   const shadowRefreshNonce = useStudioStore((s) => s.shadowRefreshNonce);
   const quality = QUALITY_PROFILES[qualityProfile];
 
   const cx = dimensions.width * 0.5;
   const cz = dimensions.length * 0.5;
+  const lampFixtures = useMemo(
+    () => furniture.filter((item) => item.catalogId === 'table_lamp'),
+    [furniture],
+  );
 
   const sunTarget = useMemo(() => {
     const obj = new THREE.Object3D();
@@ -61,21 +66,17 @@ export function LightingRig() {
         color="#edf2fc"
       />
 
-      {/* Gentle warm practical glow at both bedside lamps (non-shadow-casting for 60fps) */}
-      <pointLight
-        position={[0.31, 0.88, 0.66]}
-        intensity={0.42}
-        distance={2.1}
-        decay={2}
-        color="#ffd7a3"
-      />
-      <pointLight
-        position={[0.31, 0.88, 3.18]}
-        intensity={0.42}
-        distance={2.1}
-        decay={2}
-        color="#ffd7a3"
-      />
+      {/* Gentle warm practical glow following each table lamp (non-shadow-casting for 60fps) */}
+      {lampFixtures.map((lamp) => (
+        <pointLight
+          key={lamp.id}
+          position={[lamp.position[0], lamp.position[1] + 0.33, lamp.position[2]]}
+          intensity={0.42}
+          distance={2.1}
+          decay={2}
+          color="#ffd7a3"
+        />
+      ))}
 
       {quality.contactShadows && (
         <ContactShadows
@@ -85,7 +86,7 @@ export function LightingRig() {
           scale={7.2}
           blur={1.85}
           far={1.1}
-          frames={1}
+          frames={2}
           resolution={quality.contactShadowResolution}
           color="#29221b"
         />

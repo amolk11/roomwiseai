@@ -37,10 +37,20 @@ export function StudioShell() {
     probeWebXRCapability().then((status) => {
       if (active) setWebxrStatus(status);
     });
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushPendingSave();
+      }
+    };
     window.addEventListener('beforeunload', flushPendingSave);
+    window.addEventListener('pagehide', flushPendingSave);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       active = false;
       window.removeEventListener('beforeunload', flushPendingSave);
+      window.removeEventListener('pagehide', flushPendingSave);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      flushPendingSave();
     };
   }, [hydrateFromPersistence, flushPendingSave, setWebxrStatus]);
 
