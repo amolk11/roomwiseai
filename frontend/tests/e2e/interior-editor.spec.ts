@@ -213,11 +213,17 @@ test.describe('RoomWise AI v0.2.0 Interactive Interior Editor', () => {
     await page.waitForTimeout(400);
     await expect(inventoryRows).toHaveCount(18);
 
-    // 14. Persistence Across Reload
+    // 14. Immediate & Debounced Persistence Across Reload
     await expect(page.getByText('Saved locally')).toBeVisible({ timeout: 5_000 });
+    await page.getByRole('button', { name: /Study Chair/i }).first().click();
+    await page.getByLabel('Position X (m)').fill('2.90');
+    await page.getByLabel('Position X (m)').press('Enter');
+    // Immediately reload without waiting for debounce timer (verifies beforeunload/pagehide flush)
     await page.reload();
     await waitForSceneReady(page);
     await expect(inventoryRows).toHaveCount(18);
+    await page.getByRole('button', { name: /Study Chair/i }).first().click();
+    expect(await page.getByLabel('Position X (m)').inputValue()).toBe('2.90');
     await expect(page.getByText('Restored local project')).toBeVisible();
     await page.screenshot({ path: path.join(EVIDENCE_DIR, '13-persistence-after-reload.png') });
 
@@ -280,16 +286,28 @@ test.describe('RoomWise AI v0.2.0 Interactive Interior Editor', () => {
     expect(failedAssets).toEqual([]);
   });
 
-  test('falls back safely when localStorage contains corrupt or unsupported schema data', async ({
+  test('preserves unsupported future-schema localStorage data across in-session edits', async ({
     page,
   }) => {
-    await page.addInitScript(() => {
-      window.localStorage.setItem('roomwise-ai:project:v1', '{"schemaVersion":"99.0.0","bad":true');
-    });
+    const futureRaw = '{"schemaVersion":"99.0.0","futureFeature":true}';
+    await page.addInitScript((raw) => {
+      if (!window.localStorage.getItem('roomwise-ai:project:v1')) {
+        window.localStorage.setItem('roomwise-ai:project:v1', raw);
+      }
+    }, futureRaw);
     await page.goto('/');
     await waitForSceneReady(page);
     const inventoryRows = page.locator('aside[aria-label="Room Inventory and Catalog"] ul > li');
     await expect(inventoryRows).toHaveCount(16);
     await expect(page.getByText('Modern Oak Bedroom')).toBeVisible();
+
+    // Perform an in-session edit and immediately verify storage wasn't clobbered
+    await page.getByRole('tab', { name: 'Catalog' }).click();
+    await page.getByRole('button', { name: /Add to Room/i }).first().click();
+    await page.waitForTimeout(450);
+    const storedAfterEdit = await page.evaluate(() =>
+      window.localStorage.getItem('roomwise-ai:project:v1'),
+    );
+    expect(storedAfterEdit).toBe(futureRaw);
   });
 });

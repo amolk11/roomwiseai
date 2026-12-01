@@ -14,6 +14,7 @@ describe('StudioShell v0.2.0 Editor Controls', () => {
     useStudioStore.getState().resetHistoryForTest();
     useStudioStore.getState().resetView();
     useStudioStore.getState().setQualityProfile('balanced');
+    useStudioStore.setState({ leftSidebarOpen: true, rightSidebarOpen: true });
   });
 
   it('switches view modes and updates active state', async () => {
@@ -179,5 +180,27 @@ describe('StudioShell v0.2.0 Editor Controls', () => {
     fireEvent.click(screen.getByRole('button', { name: /Exit Presentation/i }));
     expect(useStudioStore.getState().isPresentationMode).toBe(false);
     expect(screen.getByRole('banner')).toBeInTheDocument();
+  });
+
+  it('protects unsupported future-schema localStorage payloads from overwrite on edits', async () => {
+    const futureRaw = JSON.stringify({
+      schemaVersion: '2.0.0',
+      id: 'future-room',
+      name: 'Future Room',
+    });
+    window.localStorage.setItem('roomwise-ai:project:v1', futureRaw);
+
+    render(<StudioShell />);
+    await waitFor(() =>
+      expect(useStudioStore.getState().autosaveProtected).toBe(true),
+    );
+
+    // Trigger an in-session edit
+    fireEvent.click(screen.getByRole('tab', { name: /Catalog/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /Add to Room/i })[0]!);
+    useStudioStore.getState().flushPendingSave();
+
+    // Future schema payload must still be preserved verbatim
+    expect(window.localStorage.getItem('roomwise-ai:project:v1')).toBe(futureRaw);
   });
 });

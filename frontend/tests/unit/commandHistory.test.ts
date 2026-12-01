@@ -201,5 +201,28 @@ describe('CommandHistory & Furniture Commands', () => {
     project = history.undo(project).nextProject;
     expect(project.furniture.some((f) => f.id === copiedParentId)).toBe(true);
     expect(project.furniture.some((f) => f.id === copiedLamp!.id)).toBe(true);
+
+    // Rotate desk-study-01 with offset child books-desk-01 and verify exact Undo/Redo
+    const deskBefore = project.furniture.find((f) => f.id === 'desk-study-01')!;
+    const booksBefore = project.furniture.find((f) => f.id === 'books-desk-01')!;
+    const rotateDesk = new TransformFurnitureCommand({
+      targetId: 'desk-study-01',
+      label: 'Study Desk',
+      beforePos: deskBefore.position,
+      beforeRotY: deskBefore.rotationY,
+      afterPos: [3.1, 0, 2.4],
+      afterRotY: Math.PI / 2,
+      policy: 'reject',
+    });
+    project = history.execute(rotateDesk, project).nextProject;
+    const booksMoved = project.furniture.find((f) => f.id === 'books-desk-01')!;
+    expect(booksMoved.position[0]).not.toBeCloseTo(booksBefore.position[0], 3);
+    expect(booksMoved.rotationY).not.toBeCloseTo(booksBefore.rotationY, 3);
+
+    project = history.undo(project).nextProject;
+    const booksRestored = project.furniture.find((f) => f.id === 'books-desk-01')!;
+    expect(booksRestored.position).toEqual(booksBefore.position);
+    expect(booksRestored.rotationY).toBe(booksBefore.rotationY);
+    expect(booksRestored.supportId).toBe('desk-study-01');
   });
 });
