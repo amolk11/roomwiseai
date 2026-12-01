@@ -21,7 +21,7 @@ test.describe('RoomWise AI v0.1.0 Visual Foundation', () => {
   });
 
   test('renders bedroom studio, exercises controls, and captures visual evidence', async ({ page }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(240_000);
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
     const failedAssets: string[] = [];

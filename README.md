@@ -2,7 +2,7 @@
 
 **RoomWise AI** is a browser-native, AI-powered 3D interior design, spatial optimization, and WebXR virtual reality studio developed as a B.Tech Robotics and Artificial Intelligence academic engineering project.
 
-> **Current Status**: **`v0.1.0` High-Fidelity Visual Foundation** (`verified` on `release/v0.1.0`, awaiting project owner acceptance). See [`ROADMAP.md`](./ROADMAP.md) for upcoming releases.
+> **Current Status**: **`v0.1.0` High-Fidelity Visual Foundation** (`accepted` on `main`). See [`ROADMAP.md`](./ROADMAP.md) for upcoming releases (next: `v0.2.0` Interactive Interior Editor).
 
 ---
 

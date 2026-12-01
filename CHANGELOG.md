@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [0.1.0] - 2026-12-01 *(verified on `release/v0.1.0`; awaiting acceptance)*
+## [0.1.0] - 2026-12-01
 
 ### Added
 - React `19.3.1` + TypeScript (`~5.9.3` strict) + Vite `8.4.0` + Tailwind CSS `4.3.5` + Zustand `5.1.0` frontend studio shell (`frontend/`).
