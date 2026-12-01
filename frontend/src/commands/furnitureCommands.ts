@@ -428,26 +428,43 @@ export class RestoreDefaultRoomCommand implements EditorCommand {
   private readonly defaultRoom: ProjectDocument;
   private previousRoom: ProjectDocument | null = null;
   private previousSelectionId: string | null = null;
+  private previousOpeningSelectionId: string | null = null;
 
-  constructor(defaultRoom: ProjectDocument, previousSelectionId: string | null = null) {
+  constructor(
+    defaultRoom: ProjectDocument,
+    previousSelectionId: string | null = null,
+    previousOpeningSelectionId: string | null = null,
+  ) {
     this.defaultRoom = cloneProjectDocument(defaultRoom);
     this.previousSelectionId = previousSelectionId;
+    this.previousOpeningSelectionId = previousOpeningSelectionId;
   }
 
   execute(project: ProjectDocument): CommandResult {
     this.previousRoom = cloneProjectDocument(project);
-    const sameCount = project.furniture.length === this.defaultRoom.furniture.length;
+    const sameCount =
+      project.furniture.length === this.defaultRoom.furniture.length &&
+      project.openings.length === this.defaultRoom.openings.length;
     const identical =
       sameCount &&
+      JSON.stringify(project.dimensions) === JSON.stringify(this.defaultRoom.dimensions) &&
+      JSON.stringify(project.openings) === JSON.stringify(this.defaultRoom.openings) &&
       JSON.stringify(project.furniture) === JSON.stringify(this.defaultRoom.furniture);
     if (identical) {
-      return { ok: true, noOp: true, nextProject: project, nextSelectionId: null };
+      return {
+        ok: true,
+        noOp: true,
+        nextProject: project,
+        nextSelectionId: null,
+        nextOpeningSelectionId: null,
+      };
     }
 
     return {
       ok: true,
       nextProject: cloneProjectDocument(this.defaultRoom),
       nextSelectionId: null,
+      nextOpeningSelectionId: null,
     };
   }
 
@@ -459,6 +476,7 @@ export class RestoreDefaultRoomCommand implements EditorCommand {
       ok: true,
       nextProject: cloneProjectDocument(this.previousRoom),
       nextSelectionId: this.previousSelectionId,
+      nextOpeningSelectionId: this.previousOpeningSelectionId,
     };
   }
 }
