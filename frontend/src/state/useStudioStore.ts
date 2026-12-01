@@ -1,5 +1,11 @@
 import { create } from 'zustand';
 import { getCatalogItem, FURNITURE_CATALOG } from '../catalog/furnitureCatalog';
+import {
+  AddOpeningCommand,
+  RemoveOpeningCommand,
+  ResizeRoomCommand,
+  UpdateOpeningCommand,
+} from '../commands/architecturalCommands';
 import { CommandHistory } from '../commands/commandHistory';
 import {
   AddFurnitureCommand,
@@ -12,6 +18,7 @@ import {
 import { DEFAULT_BEDROOM_PROJECT } from '../domain/defaultBedroom';
 import { cloneProjectDocument } from '../domain/projectSchema';
 import { findInitialPlacementPosition } from '../geometry/bounds';
+import { createDefaultOpeningSpec } from '../geometry/openings';
 import type { WallVisibilityState } from '../geometry/roomCutaway';
 import {
   loadLocalProject,
@@ -19,11 +26,15 @@ import {
 } from '../services/localPersistence';
 import type {
   EditMode,
+  OpeningKind,
   ProjectDocument,
   QualityProfile,
+  RoomDimensions,
+  RoomOpening,
   SaveStatus,
   SceneMetrics,
   ViewMode,
+  WallSide,
   WebXRCapabilityStatus,
 } from '../types/room';
 
@@ -31,7 +42,8 @@ export type CameraAction =
   | { type: 'preset'; viewMode: ViewMode; nonce: number }
   | { type: 'fit'; nonce: number }
   | { type: 'reset'; nonce: number }
-  | { type: 'focus'; itemId: string; nonce: number };
+  | { type: 'focus'; itemId: string; nonce: number }
+  | { type: 'focus-opening'; openingId: string; nonce: number };
 
 export interface TransientTransformPreview {
   itemId: string;
@@ -49,6 +61,9 @@ interface StudioState {
   transientTransform: TransientTransformPreview | null;
   qualityProfile: QualityProfile;
   selectedItemId: string | null;
+  selectedOpeningId: string | null;
+  ceilingOverride: boolean | null;
+  showDimensionsOverlay: boolean;
   leftSidebarOpen: boolean;
   rightSidebarOpen: boolean;
   isPresentationMode: boolean;
@@ -76,6 +91,10 @@ interface StudioState {
   setQualityProfile: (profile: QualityProfile) => void;
   selectItem: (id: string | null) => void;
   focusItem: (id: string) => void;
+  selectOpening: (id: string | null) => void;
+  focusOpening: (id: string) => void;
+  toggleCeilingVisibility: () => void;
+  setShowDimensionsOverlay: (show: boolean) => void;
   fitRoom: () => void;
   resetView: () => void;
   toggleLeftSidebar: () => void;
@@ -103,6 +122,13 @@ interface StudioState {
     policy: 'clamp' | 'reject';
     applySnap?: boolean;
   }) => boolean;
+  resizeRoom: (dimensions: RoomDimensions) => { ok: boolean; error?: string };
+  addOpening: (kind: OpeningKind, wall: WallSide) => { ok: boolean; error?: string; openingId?: string };
+  updateOpening: (
+    openingId: string,
+    patch: Partial<Omit<RoomOpening, 'id' | 'kind'>>,
+  ) => { ok: boolean; error?: string };
+  removeOpening: (openingId: string) => { ok: boolean; error?: string };
   undo: () => boolean;
   redo: () => boolean;
   restoreDefaultRoom: () => boolean;
@@ -172,6 +198,9 @@ export const useStudioStore = create<StudioState>((set, get) => {
     transientTransform: null,
     qualityProfile: 'balanced',
     selectedItemId: null,
+    selectedOpeningId: null,
+    ceilingOverride: null,
+    showDimensionsOverlay: false,
     leftSidebarOpen: true,
     rightSidebarOpen: true,
     isPresentationMode: false,
@@ -202,12 +231,30 @@ export const useStudioStore = create<StudioState>((set, get) => {
     metrics: null,
 
     setViewMode: (mode) =>
-      set({
+      set((state) => ({
         viewMode: mode,
+        ceilingOverride: null,
+        wallVisibility: {
+          ...state.wallVisibility,
+          ceiling: mode === 'room',
+        },
         isTransforming: false,
         transientTransform: null,
         cameraAction: { type: 'preset', viewMode: mode, nonce: nextNonce() },
+      })),
+
+    toggleCeilingVisibility: () =>
+      set((state) => {
+        const currentEffective =
+          state.ceilingOverride !== null ? state.ceilingOverride : state.viewMode === 'room';
+        const nextCeiling = !currentEffective;
+        return {
+          ceilingOverride: nextCeiling,
+          wallVisibility: { ...state.wallVisibility, ceiling: nextCeiling },
+        };
       }),
+
+    setShowDimensionsOverlay: (showDimensionsOverlay) => set({ showDimensionsOverlay }),
 
     setEditMode: (editMode) =>
       set((state) => {
@@ -254,6 +301,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
         }
         return {
           selectedItemId,
+          selectedOpeningId: selectedItemId ? null : state.selectedOpeningId,
           editMode: nextEditMode,
           isTransforming: false,
           transientTransform: null,
@@ -265,11 +313,35 @@ export const useStudioStore = create<StudioState>((set, get) => {
     focusItem: (itemId) =>
       set((state) => ({
         selectedItemId: itemId,
+        selectedOpeningId: null,
         isTransforming: false,
         transientTransform: null,
         editorFeedback: null,
         rightSidebarOpen: state.isPresentationMode ? false : true,
         cameraAction: { type: 'focus', itemId, nonce: nextNonce() },
+      })),
+
+    selectOpening: (selectedOpeningId) =>
+      set((state) => ({
+        selectedOpeningId,
+        selectedItemId: selectedOpeningId ? null : state.selectedItemId,
+        editMode: 'select',
+        isTransforming: false,
+        transientTransform: null,
+        editorFeedback: null,
+        rightSidebarOpen: selectedOpeningId ? true : state.rightSidebarOpen,
+      })),
+
+    focusOpening: (openingId) =>
+      set((state) => ({
+        selectedOpeningId: openingId,
+        selectedItemId: null,
+        editMode: 'select',
+        isTransforming: false,
+        transientTransform: null,
+        editorFeedback: null,
+        rightSidebarOpen: state.isPresentationMode ? false : true,
+        cameraAction: { type: 'focus-opening', openingId, nonce: nextNonce() },
       })),
 
     fitRoom: () =>
@@ -280,7 +352,9 @@ export const useStudioStore = create<StudioState>((set, get) => {
     resetView: () =>
       set({
         viewMode: 'dollhouse',
+        ceilingOverride: null,
         selectedItemId: null,
+        selectedOpeningId: null,
         editMode: 'select',
         isTransforming: false,
         transientTransform: null,
@@ -402,6 +476,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
       set((prev) => ({
         project: res.nextProject,
         selectedItemId: res.nextSelectionId ?? newId,
+        selectedOpeningId: null,
         rightSidebarOpen: true,
         editorFeedback: { kind: 'info', message: `Added ${label} to room.` },
         shadowRefreshNonce: prev.shadowRefreshNonce + 1,
@@ -409,6 +484,150 @@ export const useStudioStore = create<StudioState>((set, get) => {
       }));
       scheduleSave(res.nextProject);
       return true;
+    },
+
+    resizeRoom: (dimensions) => {
+      const state = get();
+      // Cancel any active pointer drag before committing architectural geometry changes
+      if (state.isTransforming || state.transientTransform) {
+        set({ isTransforming: false, transientTransform: null });
+      }
+      const cmd = new ResizeRoomCommand(dimensions);
+      const res = commandHistory.execute(cmd, get().project);
+      if (!res.ok) {
+        set({
+          editorFeedback: {
+            kind: 'error',
+            message: res.error ?? 'Room resize rejected by constraints.',
+          },
+        });
+        return { ok: false, error: res.error };
+      }
+      if (res.noOp) {
+        set({
+          editorFeedback: { kind: 'info', message: 'Room dimensions unchanged.' },
+        });
+        return { ok: true };
+      }
+
+      set((prev) => ({
+        project: res.nextProject,
+        editorFeedback: {
+          kind: 'info',
+          message: `Resized room to ${dimensions.width.toFixed(2)} × ${dimensions.length.toFixed(2)} × ${dimensions.height.toFixed(2)} m.`,
+        },
+        shadowRefreshNonce: prev.shadowRefreshNonce + 1,
+        ...syncHistoryFlags(),
+      }));
+      scheduleSave(res.nextProject);
+      return { ok: true };
+    },
+
+    addOpening: (kind, wall) => {
+      const state = get();
+      if (state.isTransforming || state.transientTransform) {
+        set({ isTransforming: false, transientTransform: null });
+      }
+      const spec = createDefaultOpeningSpec(
+        kind,
+        wall,
+        state.project.dimensions,
+        state.project.openings,
+        state.project.furniture,
+      );
+      if (!spec.ok) {
+        set({
+          editorFeedback: { kind: 'error', message: spec.error },
+        });
+        return { ok: false, error: spec.error };
+      }
+
+      const cmd = new AddOpeningCommand(spec.opening);
+      const res = commandHistory.execute(cmd, get().project);
+      if (!res.ok) {
+        set({
+          editorFeedback: { kind: 'error', message: res.error ?? 'Could not add opening.' },
+        });
+        return { ok: false, error: res.error };
+      }
+
+      set((prev) => ({
+        project: res.nextProject,
+        selectedItemId: null,
+        selectedOpeningId: spec.opening.id,
+        editMode: 'select',
+        rightSidebarOpen: true,
+        editorFeedback: { kind: 'info', message: `Added ${spec.opening.label}.` },
+        shadowRefreshNonce: prev.shadowRefreshNonce + 1,
+        ...syncHistoryFlags(),
+      }));
+      scheduleSave(res.nextProject);
+      return { ok: true, openingId: spec.opening.id };
+    },
+
+    updateOpening: (openingId, patch) => {
+      const state = get();
+      if (state.isTransforming || state.transientTransform) {
+        set({ isTransforming: false, transientTransform: null });
+      }
+      const existing = state.project.openings.find((o) => o.id === openingId);
+      const cmd = new UpdateOpeningCommand(openingId, patch, existing?.label ?? 'Opening');
+      const res = commandHistory.execute(cmd, get().project);
+      if (!res.ok) {
+        set({
+          editorFeedback: {
+            kind: 'error',
+            message: res.error ?? 'Opening update rejected.',
+          },
+        });
+        return { ok: false, error: res.error };
+      }
+      if (res.noOp) {
+        return { ok: true };
+      }
+
+      set((prev) => ({
+        project: res.nextProject,
+        selectedItemId: null,
+        selectedOpeningId: openingId,
+        editorFeedback: {
+          kind: 'info',
+          message: `Updated ${patch.label ?? existing?.label ?? 'opening'}.`,
+        },
+        shadowRefreshNonce: prev.shadowRefreshNonce + 1,
+        ...syncHistoryFlags(),
+      }));
+      scheduleSave(res.nextProject);
+      return { ok: true };
+    },
+
+    removeOpening: (openingId) => {
+      const state = get();
+      if (state.isTransforming || state.transientTransform) {
+        set({ isTransforming: false, transientTransform: null });
+      }
+      const existing = state.project.openings.find((o) => o.id === openingId);
+      const cmd = new RemoveOpeningCommand(openingId, existing?.label ?? 'Opening');
+      const res = commandHistory.execute(cmd, get().project);
+      if (!res.ok) {
+        set({
+          editorFeedback: { kind: 'error', message: res.error ?? 'Failed to remove opening.' },
+        });
+        return { ok: false, error: res.error };
+      }
+
+      set((prev) => ({
+        project: res.nextProject,
+        selectedOpeningId: null,
+        editorFeedback: {
+          kind: 'info',
+          message: `Removed ${existing?.label ?? 'opening'}.`,
+        },
+        shadowRefreshNonce: prev.shadowRefreshNonce + 1,
+        ...syncHistoryFlags(),
+      }));
+      scheduleSave(res.nextProject);
+      return { ok: true };
     },
 
     duplicateSelectedFurniture: () => {
@@ -539,6 +758,12 @@ export const useStudioStore = create<StudioState>((set, get) => {
         project: res.nextProject,
         selectedItemId:
           res.nextSelectionId !== undefined ? res.nextSelectionId : prev.selectedItemId,
+        selectedOpeningId:
+          res.nextOpeningSelectionId !== undefined
+            ? res.nextOpeningSelectionId
+            : res.nextSelectionId
+              ? null
+              : prev.selectedOpeningId,
         isTransforming: false,
         transientTransform: null,
         editorFeedback: { kind: 'info', message: 'Undid last edit.' },
@@ -558,6 +783,12 @@ export const useStudioStore = create<StudioState>((set, get) => {
         project: res.nextProject,
         selectedItemId:
           res.nextSelectionId !== undefined ? res.nextSelectionId : prev.selectedItemId,
+        selectedOpeningId:
+          res.nextOpeningSelectionId !== undefined
+            ? res.nextOpeningSelectionId
+            : res.nextSelectionId
+              ? null
+              : prev.selectedOpeningId,
         isTransforming: false,
         transientTransform: null,
         editorFeedback: { kind: 'info', message: 'Redid edit.' },
@@ -573,6 +804,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
       const cmd = new RestoreDefaultRoomCommand(
         DEFAULT_BEDROOM_PROJECT,
         state.selectedItemId,
+        state.selectedOpeningId,
       );
       const res = commandHistory.execute(cmd, state.project);
       if (!res.ok) return false;
@@ -586,6 +818,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
       set((prev) => ({
         project: res.nextProject,
         selectedItemId: null,
+        selectedOpeningId: null,
         editMode: 'select',
         isTransforming: false,
         transientTransform: null,
@@ -594,7 +827,6 @@ export const useStudioStore = create<StudioState>((set, get) => {
         shadowRefreshNonce: prev.shadowRefreshNonce + 1,
         ...syncHistoryFlags(),
       }));
-      // Explicit restore clears future-schema protection and saves immediately
       const immediate = saveLocalProject(res.nextProject);
       if (immediate.ok) {
         set({ saveStatus: 'saved', saveMessage: null });
@@ -611,13 +843,23 @@ export const useStudioStore = create<StudioState>((set, get) => {
         set((prev) => ({
           project: loaded.project,
           selectedItemId: null,
+          selectedOpeningId: null,
           saveStatus: 'restored',
           saveMessage: loaded.message ?? 'Restored local project.',
           autosaveProtected: false,
+          editorFeedback: loaded.migrated && loaded.message
+            ? { kind: 'info', message: loaded.message }
+            : prev.editorFeedback,
           shadowRefreshNonce: prev.shadowRefreshNonce + 1,
           ...syncHistoryFlags(),
         }));
-      } else if (loaded.status === 'unsupported-version') {
+        if (loaded.migrated) {
+          scheduleSave(loaded.project);
+        }
+      } else if (
+        loaded.status === 'unsupported-version' ||
+        loaded.status === 'incompatible-legacy'
+      ) {
         commandHistory.clear();
         pendingSaveProject = null;
         if (saveTimer) {
@@ -626,6 +868,8 @@ export const useStudioStore = create<StudioState>((set, get) => {
         }
         set({
           project: cloneProjectDocument(DEFAULT_BEDROOM_PROJECT),
+          selectedItemId: null,
+          selectedOpeningId: null,
           saveStatus: 'error',
           saveMessage: loaded.message ?? null,
           autosaveProtected: true,
@@ -638,6 +882,8 @@ export const useStudioStore = create<StudioState>((set, get) => {
         commandHistory.clear();
         set({
           project: cloneProjectDocument(DEFAULT_BEDROOM_PROJECT),
+          selectedItemId: null,
+          selectedOpeningId: null,
           saveStatus: 'error',
           saveMessage: loaded.message ?? null,
           autosaveProtected: false,
@@ -684,6 +930,9 @@ export const useStudioStore = create<StudioState>((set, get) => {
       set({
         project: cloneProjectDocument(DEFAULT_BEDROOM_PROJECT),
         selectedItemId: null,
+        selectedOpeningId: null,
+        ceilingOverride: null,
+        showDimensionsOverlay: false,
         editMode: 'select',
         snapEnabled: true,
         isTransforming: false,

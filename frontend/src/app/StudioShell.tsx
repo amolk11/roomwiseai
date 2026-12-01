@@ -96,6 +96,8 @@ export function StudioShell() {
             store.setEditMode('select');
           } else if (store.selectedItemId) {
             store.selectItem(null);
+          } else if (store.selectedOpeningId) {
+            store.selectOpening(null);
           }
         }
         return;
@@ -106,6 +108,8 @@ export function StudioShell() {
         else if (key === 'w') store.setEditMode('move');
         else if (key === 'e') store.setEditMode('rotate');
         else if (key === 'f' && store.selectedItemId) store.focusItem(store.selectedItemId);
+        else if (key === 'f' && store.selectedOpeningId)
+          store.focusOpening(store.selectedOpeningId);
       }
     };
 

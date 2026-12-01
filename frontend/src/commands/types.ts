@@ -6,6 +6,7 @@ export interface CommandResult {
   error?: string;
   nextProject: ProjectDocument;
   nextSelectionId?: string | null;
+  nextOpeningSelectionId?: string | null;
 }
 
 export interface EditorCommand {

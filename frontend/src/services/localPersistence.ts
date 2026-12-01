@@ -1,14 +1,21 @@
 import {
-  CURRENT_PROJECT_SCHEMA_VERSION,
   ProjectDocumentSchema,
+  migrateProjectDocument,
 } from '../domain/projectSchema';
 import type { ProjectDocument } from '../types/room';
 
 export const LOCAL_PROJECT_STORAGE_KEY = 'roomwise-ai:project:v1';
 
 export interface LoadProjectResult {
-  status: 'empty' | 'restored' | 'corrupt' | 'unsupported-version' | 'unavailable';
+  status:
+    | 'empty'
+    | 'restored'
+    | 'corrupt'
+    | 'unsupported-version'
+    | 'incompatible-legacy'
+    | 'unavailable';
   project?: ProjectDocument;
+  migrated?: boolean;
   message?: string;
 }
 
@@ -30,9 +37,8 @@ function getSafeStorage(storage?: Storage): Storage | null {
 }
 
 /**
- * Loads and validates a saved ProjectDocument from localStorage.
- * Never throws on corrupt JSON or unsupported future schema versions.
- * Preserves incompatible future-schema payloads instead of silently overwriting them.
+ * Loads, migrates (`1.0.0 -> 1.1.0`), and validates a saved ProjectDocument from localStorage.
+ * Never throws on corrupt JSON or unsupported/incompatible payloads, and never overwrites stored data on failure.
  */
 export function loadLocalProject(storageOverride?: Storage): LoadProjectResult {
   const storage = getSafeStorage(storageOverride);
@@ -67,37 +73,36 @@ export function loadLocalProject(storageOverride?: Storage): LoadProjectResult {
     };
   }
 
-  if (
-    typeof parsedJson === 'object' &&
-    parsedJson !== null &&
-    'schemaVersion' in parsedJson &&
-    (parsedJson as { schemaVersion?: unknown }).schemaVersion !== CURRENT_PROJECT_SCHEMA_VERSION
-  ) {
-    const foundVersion = String((parsedJson as { schemaVersion?: unknown }).schemaVersion);
+  const migrated = migrateProjectDocument(parsedJson);
+  if (migrated.status === 'ok') {
     return {
-      status: 'unsupported-version',
-      message: `Saved project uses schema version "${foundVersion}" (expected "${CURRENT_PROJECT_SCHEMA_VERSION}"). Preserved stored payload and loaded default bedroom.`,
+      status: 'restored',
+      project: migrated.project,
+      migrated: migrated.migrated,
+      message: migrated.message ?? 'Restored saved room from local storage.',
     };
   }
-
-  const validated = ProjectDocumentSchema.safeParse(parsedJson);
-  if (!validated.success) {
+  if (migrated.status === 'unsupported-version') {
     return {
-      status: 'corrupt',
-      message: 'Saved local project failed schema validation. Loaded default bedroom.',
+      status: 'unsupported-version',
+      message: migrated.message,
+    };
+  }
+  if (migrated.status === 'incompatible-legacy') {
+    return {
+      status: 'incompatible-legacy',
+      message: migrated.message,
     };
   }
 
   return {
-    status: 'restored',
-    project: validated.data,
-    message: 'Restored saved room from local storage.',
+    status: 'corrupt',
+    message: migrated.message,
   };
 }
 
 /**
- * Saves a validated ProjectDocument to localStorage.
- * Returns { ok: false, error } on quota/permission errors or invalid documents.
+ * Saves a validated ProjectDocument (`schemaVersion: "1.1.0"`) to localStorage.
  */
 export function saveLocalProject(
   project: ProjectDocument,
@@ -118,6 +123,6 @@ export function saveLocalProject(
     return { ok: true };
   } catch (err) {
     const detail = err instanceof Error ? err.message : 'Storage quota or permission error';
-    return { ok: false, error: `Save failed: ${detail}` };
+    return { ok: false, error: `Could not save locally: ${detail}` };
   }
 }

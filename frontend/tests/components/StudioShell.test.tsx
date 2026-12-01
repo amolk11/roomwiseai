@@ -203,4 +203,61 @@ describe('StudioShell v0.2.0 Editor Controls', () => {
     // Future schema payload must still be preserved verbatim
     expect(window.localStorage.getItem('roomwise-ai:project:v1')).toBe(futureRaw);
   });
+
+  it('edits room dimensions via detached draft, adds/updates/deletes openings cleanly', async () => {
+    render(<StudioShell />);
+    await waitFor(() =>
+      expect(useStudioStore.getState().webxrStatus.checked).toBe(true),
+    );
+
+    const wInput = screen.getByLabelText('Room Width (m)') as HTMLInputElement;
+    fireEvent.change(wInput, { target: { value: '6.20' } });
+    // Draft keystrokes must NOT mutate committed project state
+    expect(useStudioStore.getState().project.dimensions.width).toBe(4.8);
+    expect(useStudioStore.getState().canUndo).toBe(false);
+
+    // Cancel reverts draft cleanly without history entry
+    fireEvent.click(screen.getByRole('button', { name: /Cancel/i }));
+    expect(wInput.value).toBe('4.80');
+    expect(useStudioStore.getState().canUndo).toBe(false);
+
+    // Apply valid expansion -> 1 Undo entry
+    fireEvent.change(wInput, { target: { value: '6.20' } });
+    fireEvent.click(screen.getByRole('button', { name: /Apply Changes/i }));
+    expect(useStudioStore.getState().project.dimensions.width).toBe(6.2);
+    expect(useStudioStore.getState().canUndo).toBe(true);
+
+    // Toggle ceiling & dimension overlay controls without adding architectural Undo history
+    const undoCountBefore = useStudioStore.getState().undoLabel;
+    fireEvent.click(screen.getByLabelText('Toggle ceiling'));
+    expect(useStudioStore.getState().ceilingOverride).toBe(true);
+    fireEvent.click(screen.getByLabelText('Toggle dimensions overlay'));
+    expect(useStudioStore.getState().showDimensionsOverlay).toBe(true);
+    expect(useStudioStore.getState().undoLabel).toBe(undoCountBefore);
+
+    // Add Window from RightInspector Openings panel
+    fireEvent.click(screen.getAllByRole('button', { name: /Window/i })[0]!);
+    expect(useStudioStore.getState().project.openings).toHaveLength(3);
+    expect(screen.getByText('Opening Inspector')).toBeInTheDocument();
+
+    // Update opening width & Apply Opening
+    const opWidth = screen.getByLabelText('Opening Width (m)') as HTMLInputElement;
+    fireEvent.change(opWidth, { target: { value: '1.50' } });
+    fireEvent.click(screen.getByRole('button', { name: /Apply Opening/i }));
+    const editedOp = useStudioStore
+      .getState()
+      .project.openings.find((o) => o.id === useStudioStore.getState().selectedOpeningId);
+    expect(editedOp?.width).toBe(1.5);
+
+    // Deleting North Daylight Window opens confirmation dialog for linked curtains
+    fireEvent.click(screen.getByRole('button', { name: /Remove North Daylight Window/i }));
+    expect(screen.getByRole('dialog', { name: /Remove North Daylight Window\?/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Delete Opening & Fixtures/i }));
+    expect(
+      useStudioStore.getState().project.openings.some((o) => o.id === 'window-north-main'),
+    ).toBe(false);
+    expect(
+      useStudioStore.getState().project.furniture.some((f) => f.id === 'curtains-north-left'),
+    ).toBe(false);
+  });
 });

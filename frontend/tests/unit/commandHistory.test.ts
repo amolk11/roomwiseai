@@ -1,4 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import {
+  AddOpeningCommand,
+  RemoveOpeningCommand,
+  ResizeRoomCommand,
+  UpdateOpeningCommand,
+} from '../../src/commands/architecturalCommands';
 import { CommandHistory } from '../../src/commands/commandHistory';
 import {
   AddFurnitureCommand,
@@ -9,6 +15,7 @@ import {
 } from '../../src/commands/furnitureCommands';
 import { DEFAULT_BEDROOM_PROJECT } from '../../src/domain/defaultBedroom';
 import { cloneProjectDocument } from '../../src/domain/projectSchema';
+import { useStudioStore } from '../../src/state/useStudioStore';
 
 describe('CommandHistory & Furniture Commands', () => {
   it('executes, undoes, and redoes Add, Transform, Duplicate, Remove, and Restore with stable IDs', () => {
@@ -224,5 +231,112 @@ describe('CommandHistory & Furniture Commands', () => {
     expect(booksRestored.position).toEqual(booksBefore.position);
     expect(booksRestored.rotationY).toBe(booksBefore.rotationY);
     expect(booksRestored.supportId).toBe('desk-study-01');
+  });
+
+  it('reverses mixed furniture + architectural commands, preserves redo on invalid edits, and cancels active drags', () => {
+    const history = new CommandHistory(100);
+    let project = cloneProjectDocument(DEFAULT_BEDROOM_PROJECT);
+
+    const curtainBefore = project.furniture.find((f) => f.id === 'curtains-north-left')!;
+    const windowBefore = project.openings.find((o) => o.id === 'window-north-main')!;
+
+    // 1. Expand room
+    const rResize = history.execute(
+      new ResizeRoomCommand({ ...project.dimensions, width: 6.2, length: 5.4, height: 3.3 }),
+      project,
+    );
+    expect(rResize.ok).toBe(true);
+    project = rResize.nextProject;
+
+    // 2. Move armchair
+    const armchair = project.furniture.find((f) => f.catalogId === 'accent_armchair')!;
+    const rMove = history.execute(
+      new TransformFurnitureCommand({
+        targetId: armchair.id,
+        label: armchair.label,
+        beforePos: armchair.position,
+        beforeRotY: armchair.rotationY,
+        afterPos: [5.1, 0, 4.2],
+        afterRotY: Math.PI / 4,
+        policy: 'reject',
+      }),
+      project,
+    );
+    expect(rMove.ok).toBe(true);
+    project = rMove.nextProject;
+
+    // 3. Move window + linked curtains, then delete opening + linked curtains atomically
+    const rAddEast = history.execute(
+      new AddOpeningCommand({
+        id: 'window-east-01',
+        kind: 'window',
+        wall: 'east',
+        normalizedPosition: 0.5,
+        width: 1.3,
+        height: 1.25,
+        sillHeight: 0.85,
+        label: 'East Window',
+      }),
+      project,
+    );
+    expect(rAddEast.ok).toBe(true);
+    project = rAddEast.nextProject;
+
+    const rRemoveMain = history.execute(
+      new RemoveOpeningCommand('window-north-main', windowBefore.label),
+      project,
+    );
+    expect(rRemoveMain.ok).toBe(true);
+    project = rRemoveMain.nextProject;
+    expect(project.furniture.some((f) => f.openingAttachment?.openingId === 'window-north-main')).toBe(
+      false,
+    );
+
+    // Undo Delete restores original window ID and attached curtain transforms
+    const uRemove = history.undo(project);
+    expect(uRemove.ok).toBe(true);
+    project = uRemove.nextProject;
+    expect(uRemove.nextOpeningSelectionId).toBe('window-north-main');
+    expect(project.openings.some((o) => o.id === 'window-north-main')).toBe(true);
+
+    // Failed resize / failed opening edit preserves Redo branch
+    expect(history.canRedo).toBe(true);
+    const badShrink = history.execute(
+      new ResizeRoomCommand({ ...project.dimensions, width: 2.5 }),
+      project,
+    );
+    expect(badShrink.ok).toBe(false);
+    expect(history.canRedo).toBe(true);
+
+    const badOpeningEdit = history.execute(
+      new UpdateOpeningCommand('window-north-main', { sillHeight: 0.05 }, 'Window'),
+      project,
+    );
+    expect(badOpeningEdit.ok).toBe(false);
+    expect(history.canRedo).toBe(true);
+
+    // Unwind back to original default layout and verify curtain transform matches byte-for-byte
+    project = history.undo(project).nextProject; // undo AddOpening
+    project = history.undo(project).nextProject; // undo armchair move
+    project = history.undo(project).nextProject; // undo ResizeRoom
+    const curtainRestored = project.furniture.find((f) => f.id === 'curtains-north-left')!;
+    expect(curtainRestored.position).toEqual(curtainBefore.position);
+    expect(curtainRestored.rotationY).toBe(curtainBefore.rotationY);
+
+    // Store cancels active transient drags cleanly before architectural commands
+    useStudioStore.getState().resetHistoryForTest();
+    useStudioStore.getState().setTransforming(true);
+    useStudioStore.getState().setTransientTransform({
+      itemId: 'chair-study-01',
+      position: [2.2, 0, 2.2],
+      rotationY: 0,
+      wasClamped: false,
+    });
+    const res = useStudioStore
+      .getState()
+      .resizeRoom({ ...DEFAULT_BEDROOM_PROJECT.dimensions, width: 5.5 });
+    expect(res.ok).toBe(true);
+    expect(useStudioStore.getState().isTransforming).toBe(false);
+    expect(useStudioStore.getState().transientTransform).toBeNull();
   });
 });

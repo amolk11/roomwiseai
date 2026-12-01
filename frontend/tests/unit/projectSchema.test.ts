@@ -22,13 +22,36 @@ describe('DEFAULT_BEDROOM_PROJECT', () => {
     }
   });
 
-  it('rejects malformed project documents', () => {
+  it('rejects malformed project documents and orphaned opening attachments', () => {
     expect(() =>
       validateProjectDocument({
-        schemaVersion: '1.0.0',
+        schemaVersion: '1.1.0',
         id: '',
         name: 'Bad',
         roomType: 'bedroom',
+      }),
+    ).toThrow();
+
+    expect(() =>
+      validateProjectDocument({
+        ...DEFAULT_BEDROOM_PROJECT,
+        furniture: [
+          ...DEFAULT_BEDROOM_PROJECT.furniture,
+          {
+            id: 'orphan-curtain',
+            catalogId: 'curtains',
+            label: 'Orphan Curtain',
+            position: [1, 0.1, 4.1],
+            rotationY: Math.PI,
+            scale: [1, 1, 1],
+            openingAttachment: {
+              openingId: 'nonexistent-window',
+              sideOffset: 0.5,
+              sillRelativeY: -0.7,
+              wallOffset: 0.09,
+            },
+          },
+        ],
       }),
     ).toThrow();
   });

@@ -2,7 +2,7 @@ import type { ProjectDocument } from '../types/room';
 import { validateProjectDocument } from './projectSchema';
 
 export const DEFAULT_BEDROOM_PROJECT: ProjectDocument = validateProjectDocument({
-  schemaVersion: '1.0.0',
+  schemaVersion: '1.1.0',
   id: 'modern-oak-bedroom-v01',
   name: 'Modern Oak Bedroom',
   roomType: 'bedroom',
@@ -143,6 +143,12 @@ export const DEFAULT_BEDROOM_PROJECT: ProjectDocument = validateProjectDocument(
       rotationY: Math.PI,
       scale: [0.36, 2.28, 1.4],
       attachedWall: 'north',
+      openingAttachment: {
+        openingId: 'window-north-main',
+        sideOffset: 0.804,
+        sillRelativeY: -0.77,
+        wallOffset: 0.09,
+      },
     },
     {
       id: 'curtains-north-right',
@@ -152,6 +158,12 @@ export const DEFAULT_BEDROOM_PROJECT: ProjectDocument = validateProjectDocument(
       rotationY: Math.PI,
       scale: [0.36, 2.28, 1.4],
       attachedWall: 'north',
+      openingAttachment: {
+        openingId: 'window-north-main',
+        sideOffset: -0.796,
+        sillRelativeY: -0.77,
+        wallOffset: 0.09,
+      },
     },
     {
       id: 'frame-headboard-01',
@@ -161,6 +173,12 @@ export const DEFAULT_BEDROOM_PROJECT: ProjectDocument = validateProjectDocument(
       rotationY: Math.PI / 2,
       scale: [1.15, 1.15, 1],
       attachedWall: 'west',
+      wallAnchor: {
+        wall: 'west',
+        normalizedPosition: 2.28 / 4.2,
+        elevationY: 1.32,
+        wallOffset: 0.02,
+      },
     },
     {
       id: 'pendant-ceiling-01',
@@ -170,6 +188,11 @@ export const DEFAULT_BEDROOM_PROJECT: ProjectDocument = validateProjectDocument(
       rotationY: 0,
       scale: [0.72, 0.65, 0.72],
       ceilingMounted: true,
+      ceilingAnchor: {
+        normalizedX: 0.5,
+        normalizedZ: 0.5,
+        dropFromCeiling: 0.62,
+      },
     },
   ],
 });

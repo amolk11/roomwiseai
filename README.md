@@ -2,15 +2,16 @@
 
 **RoomWise AI** is a browser-native, AI-powered 3D interior design, spatial optimization, and WebXR virtual reality studio developed as a B.Tech Robotics and Artificial Intelligence academic engineering project.
 
-> **Current Status**: **`v0.2.0` Interactive Interior Editor** (`accepted` on `main`, tag `v0.2.0`). See [`ROADMAP.md`](./ROADMAP.md) for upcoming milestones (next: `v0.3.0` Dynamic Room Geometry).
+> **Current Status**: **`v0.3.0` Dynamic Room Geometry & Architectural Editing** (`accepted` baseline on `main`). Next milestone: **`v0.4.0` Spatial Intelligence Engine** (`planned`). See [`ROADMAP.md`](./ROADMAP.md) for upcoming milestones.
 
 ---
 
-## Implemented Through v0.2.0
+## Implemented Through v0.3.0
 
-- **Photorealistic Modern Oak Bedroom (`4.8 m × 4.2 m × 2.8 m`)**: Bundled CC0/CC-BY/FAL `.glb` furniture and decor (`15` GLBs, `5` PBR textures, `1` HDRI, `13` rendered catalog PNG thumbnails; `11.30 MB` total payload), warm lighting with soft shadows, and dynamic `ContactShadows`.
-- **Interactive Interior Editor (`v0.2.0`)**: Searchable/filterable Furniture Catalog (`Select`/`Move`/`Rotate` gizmos, `0.10 m / 15°` snapping toggle, boundary validation), editable `X / Z / Yaw` inspector inputs, Duplicate/Delete/Focus, rigid parent-child `supportId` transfers, bounded `100`-entry Undo/Redo `CommandHistory`, keyboard shortcuts, and debounced Zod-validated `localStorage` autosave + `Restore Default Room`.
-- **Interactive Camera & Wall Cutaway**: Smooth orbit/pan/zoom (`OrbitControls` disabled cleanly during gizmo drag), `Dollhouse` automatic wall cutaway, orthographic `Top-Down` floor plan, interior `Room View`, `Fit Room`, `Reset`, fullscreen `Presentation Mode`, graphics quality profiles, and WebXR smoke check.
+- **Parametric Room Architecture (`v0.3.0`)**: Editable `2.40–12.00 m` room width/length, `2.20–4.50 m` ceiling height, and `0.08–0.40 m` wall thickness via detached `Apply Changes` / `Cancel` draft with full boundary, height, and attachment validation.
+- **Multi-Wall Doors, Windows & Attachments**: Multiple doors and windows across `north`, `south`, `east`, and `west` walls using modular procedural assemblies, canonical `WallFrame` transforms, seamless meter-tiled wall panel UVs, exterior corner junction columns, synced meters/normalized inspector editing, viewport selection + wall-constrained dragging, toggleable dimension overlays & `Ceiling` override, explicit `openingAttachment` curtains, `wallAnchor` art, normalized `ceilingAnchor` pendant lights, and lossless `1.0.0 → 1.1.0` persistence migration.
+- **Interactive Interior Editor (`v0.2.0`)**: Searchable/filterable Furniture Catalog (`Select`/`Move`/`Rotate` gizmos, `0.10 m / 15°` snapping, boundary validation), editable `X / Z / Yaw` inspector inputs, Duplicate/Delete/Focus, rigid parent-child `supportId` transfers, bounded `100`-entry shared Undo/Redo `CommandHistory`, keyboard shortcuts, and Zod-validated `localStorage` autosave + `Restore Default Bedroom`.
+- **Interactive Camera & Rendering Foundation (`v0.1.0`)**: Bundled CC0/CC-BY/FAL `.glb` furniture & PBR materials (`11.30 MB`), warm lighting with proportional soft & contact shadows, `Dollhouse` automatic wall cutaway, orthographic `Top-Down`, `Room View`, `Fit Room`, `Reset`, fullscreen `Presentation Mode`, graphics quality profiles, and WebXR probe.
 
 ---
 
@@ -61,3 +62,5 @@ npm run test:e2e    # Playwright headless browser & screenshot suite
 - [v0.1.0 Verification Report](./evidence/v0.1.0/verification-report.md)
 - [v0.2.0 Release Tracking](./docs/releases/v0.2.0.md)
 - [v0.2.0 Verification Report](./evidence/v0.2.0/verification-report.md)
+- [v0.3.0 Release Tracking](./docs/releases/v0.3.0.md)
+- [v0.3.0 Verification Report](./evidence/v0.3.0/verification-report.md)

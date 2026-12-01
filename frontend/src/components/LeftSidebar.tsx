@@ -1,21 +1,27 @@
 import { useState } from 'react';
 import {
+  AppWindow,
   Archive,
   Armchair,
   BedDouble,
   ChevronLeft,
   ChevronRight,
+  DoorOpen,
   Lamp,
   LayoutGrid,
   List,
+  Plus,
   RotateCcw,
   Sparkles,
   Table2,
+  Trash2,
 } from 'lucide-react';
 import { getCatalogItem } from '../catalog/furnitureCatalog';
+import { getWallLabel, getWallShortLabel } from '../geometry/wallFrame';
 import { useStudioStore } from '../state/useStudioStore';
-import type { FurnitureCategory, WallOrientation } from '../types/room';
+import type { FurnitureCategory, RoomOpening, WallOrientation, WallSide } from '../types/room';
 import { CatalogPanel } from './CatalogPanel';
+import { ConfirmOpeningDeleteDialog } from './ConfirmOpeningDeleteDialog';
 import { RestoreRoomDialog } from './RestoreRoomDialog';
 
 const CATEGORY_ICON: Record<FurnitureCategory, typeof BedDouble> = {
@@ -37,14 +43,20 @@ const WALL_LABELS: { key: WallOrientation; short: string; name: string }[] = [
 export function LeftSidebar() {
   const project = useStudioStore((s) => s.project);
   const selectedItemId = useStudioStore((s) => s.selectedItemId);
+  const selectedOpeningId = useStudioStore((s) => s.selectedOpeningId);
   const leftSidebarOpen = useStudioStore((s) => s.leftSidebarOpen);
   const wallVisibility = useStudioStore((s) => s.wallVisibility);
   const focusItem = useStudioStore((s) => s.focusItem);
+  const focusOpening = useStudioStore((s) => s.focusOpening);
+  const addOpening = useStudioStore((s) => s.addOpening);
+  const removeOpening = useStudioStore((s) => s.removeOpening);
   const toggleLeftSidebar = useStudioStore((s) => s.toggleLeftSidebar);
   const restoreDefaultRoom = useStudioStore((s) => s.restoreDefaultRoom);
 
   const [activeTab, setActiveTab] = useState<'inventory' | 'catalog'>('inventory');
   const [confirmRestoreOpen, setConfirmRestoreOpen] = useState(false);
+  const [targetWall, setTargetWall] = useState<WallSide>('east');
+  const [pendingDeleteOpening, setPendingDeleteOpening] = useState<RoomOpening | null>(null);
 
   if (!leftSidebarOpen) {
     return (
@@ -155,14 +167,101 @@ export function LeftSidebar() {
               </div>
             </div>
 
-            {/* Furniture & Decor List */}
+            {/* Architectural Openings & Furniture List */}
             <div className="flex-1 overflow-y-auto px-2.5 py-2.5">
+              <div className="mb-3 rounded-xl border border-stone-200/80 bg-white/80 p-2">
+                <div className="flex items-center justify-between gap-1 px-0.5">
+                  <span className="text-[11px] font-medium text-stone-600">
+                    Openings ({project.openings.length})
+                  </span>
+                  <select
+                    aria-label="Target wall for new opening"
+                    value={targetWall}
+                    onChange={(e) => setTargetWall(e.target.value as WallSide)}
+                    className="rounded-sm border border-stone-200 bg-stone-50 px-1 py-0.5 text-[10px] font-medium text-stone-700"
+                  >
+                    {(['north', 'south', 'east', 'west'] as WallSide[]).map((w) => (
+                      <option key={w} value={w}>
+                        {getWallLabel(w)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="mt-1.5 grid grid-cols-2 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => addOpening('door', targetWall)}
+                    className="inline-flex items-center justify-center gap-1 rounded-md border border-stone-200 bg-stone-50 px-1.5 py-1 text-[11px] font-medium text-stone-800 hover:bg-stone-100"
+                  >
+                    <Plus className="h-3 w-3" />
+                    Door
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => addOpening('window', targetWall)}
+                    className="inline-flex items-center justify-center gap-1 rounded-md border border-stone-200 bg-stone-50 px-1.5 py-1 text-[11px] font-medium text-stone-800 hover:bg-stone-100"
+                  >
+                    <Plus className="h-3 w-3" />
+                    Window
+                  </button>
+                </div>
+
+                {project.openings.length === 0 ? (
+                  <p className="mt-2 px-1 text-[11px] text-amber-800">
+                    No doors or windows configured.
+                  </p>
+                ) : (
+                  <ul aria-label="Architectural openings list" className="mt-2 space-y-1">
+                    {project.openings.map((op) => {
+                      const selected = selectedOpeningId === op.id;
+                      const Icon = op.kind === 'door' ? DoorOpen : AppWindow;
+                      const linked = project.furniture.filter(
+                        (f) => f.openingAttachment?.openingId === op.id,
+                      );
+                      return (
+                        <li key={op.id} className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => focusOpening(op.id)}
+                            className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors ${
+                              selected
+                                ? 'bg-amber-700/12 text-amber-950 ring-1 ring-amber-700/35'
+                                : 'text-stone-700 hover:bg-stone-200/60 hover:text-stone-900'
+                            }`}
+                          >
+                            <Icon className="h-3.5 w-3.5 shrink-0" />
+                            <span className="min-w-0 flex-1 truncate text-[11px] font-medium">
+                              {op.label}
+                            </span>
+                            <span className="rounded-sm bg-stone-100 px-1 py-0.5 text-[10px] font-medium text-stone-600">
+                              {getWallShortLabel(op.wall)}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${op.label}`}
+                            onClick={() => {
+                              if (linked.length > 0) setPendingDeleteOpening(op);
+                              else removeOpening(op.id);
+                            }}
+                            className="rounded-md p-1 text-stone-400 hover:bg-red-50 hover:text-red-700"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+
               <div className="mb-1.5 flex items-center justify-between px-1 text-[11px] font-medium text-stone-500">
                 <span>Furnishings &amp; Decor</span>
                 <span className="tabular-nums">{project.furniture.length}</span>
               </div>
 
-              <ul className="space-y-1">
+              <ul aria-label="Furniture list" className="space-y-1">
                 {project.furniture.map((item) => {
                   const catalog = getCatalogItem(item.catalogId);
                   const Icon = catalog ? CATEGORY_ICON[catalog.category] : Sparkles;
@@ -227,6 +326,23 @@ export function LeftSidebar() {
         onConfirm={() => {
           setConfirmRestoreOpen(false);
           restoreDefaultRoom();
+        }}
+      />
+
+      <ConfirmOpeningDeleteDialog
+        open={pendingDeleteOpening !== null}
+        opening={pendingDeleteOpening}
+        linkedFixtures={
+          pendingDeleteOpening
+            ? project.furniture.filter(
+                (f) => f.openingAttachment?.openingId === pendingDeleteOpening.id,
+              )
+            : []
+        }
+        onCancel={() => setPendingDeleteOpening(null)}
+        onConfirm={() => {
+          if (pendingDeleteOpening) removeOpening(pendingDeleteOpening.id);
+          setPendingDeleteOpening(null);
         }}
       />
     </>

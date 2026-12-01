@@ -44,6 +44,55 @@ describe('localPersistence', () => {
     );
   });
 
+  it('migrates valid schema 1.0.0 projects to 1.1.0 with inferred attachments', () => {
+    const legacyV10 = {
+      schemaVersion: '1.0.0',
+      id: 'legacy-bedroom',
+      name: 'Legacy Edited Room',
+      roomType: 'bedroom',
+      dimensions: { ...DEFAULT_BEDROOM_PROJECT.dimensions },
+      openings: DEFAULT_BEDROOM_PROJECT.openings.map((o) => ({ ...o })),
+      furniture: DEFAULT_BEDROOM_PROJECT.furniture.map((f) => ({
+        id: f.id,
+        catalogId: f.catalogId,
+        label: f.label,
+        position: [...f.position],
+        rotationY: f.rotationY,
+        scale: [...f.scale],
+        supportId: f.supportId,
+        attachedWall: f.attachedWall,
+        ceilingMounted: f.ceilingMounted,
+      })),
+    };
+    const storage = createMemoryStorage({
+      [LOCAL_PROJECT_STORAGE_KEY]: JSON.stringify(legacyV10),
+    });
+    const res = loadLocalProject(storage);
+    expect(res.status).toBe('restored');
+    expect(res.migrated).toBe(true);
+    expect(res.project?.schemaVersion).toBe('1.1.0');
+    const curtain = res.project?.furniture.find((f) => f.id === 'curtains-north-left');
+    expect(curtain?.openingAttachment?.openingId).toBe('window-north-main');
+    const art = res.project?.furniture.find((f) => f.id === 'frame-headboard-01');
+    expect(art?.wallAnchor?.wall).toBe('west');
+    const pendant = res.project?.furniture.find((f) => f.id === 'pendant-ceiling-01');
+    expect(pendant?.ceilingAnchor?.normalizedX).toBeCloseTo(0.5, 4);
+  });
+
+  it('preserves incompatible legacy schema 1.0.0 data without overwriting storage', () => {
+    const oversizedLegacy = JSON.stringify({
+      ...DEFAULT_BEDROOM_PROJECT,
+      schemaVersion: '1.0.0',
+      dimensions: { ...DEFAULT_BEDROOM_PROJECT.dimensions, width: 16.0 },
+    });
+    const storage = createMemoryStorage({
+      [LOCAL_PROJECT_STORAGE_KEY]: oversizedLegacy,
+    });
+    const res = loadLocalProject(storage);
+    expect(res.status).toBe('incompatible-legacy');
+    expect(storage.getItem(LOCAL_PROJECT_STORAGE_KEY)).toBe(oversizedLegacy);
+  });
+
   it('handles corrupted JSON safely without throwing', () => {
     const storage = createMemoryStorage({
       [LOCAL_PROJECT_STORAGE_KEY]: '{corrupted-json',

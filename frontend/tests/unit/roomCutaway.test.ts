@@ -3,6 +3,8 @@ import {
   computeCameraPresetPose,
   computeWallVisibility,
   decomposeWallWithOpenings,
+  getBaseboardSegments,
+  getExteriorCornerColumns,
 } from '../../src/geometry/roomCutaway';
 import type { RoomDimensions } from '../../src/types/room';
 
@@ -88,6 +90,36 @@ describe('decomposeWallWithOpenings', () => {
     expect(rects).toHaveLength(3);
     const totalArea = rects.reduce((acc, r) => acc + r.width * r.height, 0);
     expect(totalArea).toBeCloseTo(4.8 * 2.8 - 0.96 * 2.1, 3);
+  });
+
+  it('produces identical non-overlapping panels for multiple unordered openings', () => {
+    const opsA = [
+      { normalizedPosition: 0.2, width: 0.9, height: 2.1, sillHeight: 0 },
+      { normalizedPosition: 0.75, width: 1.4, height: 1.2, sillHeight: 0.9 },
+    ];
+    const opsB = [opsA[1]!, opsA[0]!];
+    const panelsA = decomposeWallWithOpenings(6.0, 2.8, opsA);
+    const panelsB = decomposeWallWithOpenings(6.0, 2.8, opsB);
+    expect(panelsA).toEqual(panelsB);
+    for (const p of panelsA) {
+      expect(p.width).toBeGreaterThan(0);
+      expect(p.height).toBeGreaterThan(0);
+    }
+    const solidArea = panelsA.reduce((sum, p) => sum + p.width * p.height, 0);
+    expect(solidArea).toBeCloseTo(6.0 * 2.8 - 0.9 * 2.1 - 1.4 * 1.2, 3);
+    const baseboards = getBaseboardSegments(panelsA);
+    // Floor-touching segments exclude door void (left pier + mid pier + window sill + right pier = 4 segments)
+    expect(baseboards).toHaveLength(4);
+    const totalBaseboardLen = baseboards.reduce((s, b) => s + b.width, 0);
+    expect(totalBaseboardLen).toBeCloseTo(6.0 - 0.9, 3);
+  });
+
+  it('closes all four exterior wall junctions without overlapping interior floor space', () => {
+    const cols = getExteriorCornerColumns(ROOM);
+    expect(cols).toHaveLength(4);
+    for (const c of cols) {
+      expect(c.size).toEqual([ROOM.wallThickness, ROOM.height, ROOM.wallThickness]);
+    }
   });
 });
 
