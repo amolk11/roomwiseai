@@ -51,7 +51,7 @@ Wall    │      Ceiling: Y = height │  Wall
 3. **Project State (`src/state/`)**: Zustand store, view mode state, quality profile state, selection state, command history (in `v0.2.0+`).
 4. **Domain & Contracts (`src/domain/`, `src/types/`, `contracts/`)**: Versioned `ProjectDocument` schema (`schemaVersion`), room/opening/furniture models, migration adapters.
 5. **Catalog (`src/catalog/`)**: Bundled furniture catalog metadata, real-world dimensions, clearance & kneehole geometry metadata (`v0.4.0`), and local asset paths.
-6. **Geometry & Spatial Intelligence Engine (`src/geometry/`, `src/spatial/`)**: Pure deterministic math decoupled from React and Three.js (`wallFrame.ts`, `openings.ts`, `roomResize.ts`, `bounds.ts`, plus `v0.4.0` SAT/OBB collision policy, directional clearances, `0.10 m` BFS circulation grid, ergonomic heuristics, and collision-free placement solver in `src/spatial/`).
+6. **Geometry & Spatial Intelligence Engine (`src/geometry/`, `src/spatial/`)**: Pure deterministic math decoupled from React and Three.js (`wallFrame.ts`, `openings.ts`, `roomResize.ts`, `bounds.ts`, plus `v0.4.0` SAT/OBB collision policy, directional clearances, `0.10 m` 4-connected orthogonal shortest-grid-path BFS circulation, ergonomic heuristics, and collision-free placement solver in `src/spatial/`).
 7. **Commands (`src/commands/`)**: Typed atomic edit commands (`v0.2.0+`).
 8. **Backend Optimization & AI (`backend/`)**: FastAPI layout optimizer (`v0.5.0+`) and OpenRouter tool-calling orchestrator (`v0.6.0+`).
 9. **Persistence (`src/services/`)**: Versioned JSON serialization, local storage, and Unity Schema v2 adapter (`v0.8.0`).

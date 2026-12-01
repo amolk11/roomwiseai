@@ -2,13 +2,13 @@
 
 **RoomWise AI** is a browser-native, AI-powered 3D interior design, spatial optimization, and WebXR virtual reality studio developed as a B.Tech Robotics and Artificial Intelligence academic engineering project.
 
-> **Current Status**: **`v0.3.0` Dynamic Room Geometry** (`accepted` baseline on `main`). **`v0.4.0` Spatial Intelligence Engine** is **`verified`** on `release/v0.4.0` awaiting final owner acceptance. Next milestone: **`v0.5.0` Intelligent Layout Optimization** (`planned`). See [`ROADMAP.md`](./ROADMAP.md) for upcoming milestones.
+> **Current Status**: **`v0.4.0` Spatial Intelligence, Collision Detection, Circulation & Ergonomics Engine** (`accepted` baseline on `main`). Next milestone: **`v0.5.0` Intelligent Layout Optimization** (`planned`). See [`ROADMAP.md`](./ROADMAP.md) for upcoming milestones.
 
 ---
 
-## Implemented Through v0.4.0 (Verified on `release/v0.4.0`)
+## Implemented Through v0.4.0
 
-- **Spatial Intelligence, Collisions & Ergonomics (`v0.4.0`)**: Pure TypeScript 2D OBB + Y-interval SAT engine, interaction policy matrix (floor rugs, surface tops, verified desk kneehole nesting, soft curtain grace, headroom clearance), directional furniture access & multi-wall door/window obstruction checks, `0.10 m` TypedArray occupancy grid + `0.22 m` body-radius orthogonal BFS circulation reachability, heuristic `[0..100]` scorecard cleanly separated from hard physical feasibility, real-time `0.09 ms` drag collision previews, collision-free catalog/duplicate placement, `Analyze` toolbar toggle, `Analysis` tab, and 8 independent 3D overlays (running `120 FPS` up to `14,400` cells).
+- **Spatial Intelligence, Collisions & Ergonomics (`v0.4.0`)**: Pure TypeScript 2D OBB + Y-interval SAT engine, explicit interaction policy matrix (floor rugs, surface tops, verified desk kneehole nesting, soft curtain hem grace, `>= 0.03 m` ceiling pendant headroom), directional furniture access & multi-wall door/window obstruction checks, AABB-windowed `0.10 m` TypedArray occupancy grid + `0.22 m` body-radius 4-connected orthogonal BFS reachability (`0.58–3.69 ms` uncached up to `14,400` cells), heuristic `[0..100]` scorecard cleanly separated from hard physical feasibility, repaired conflict-free default bedroom (`89/100`) preserving user-saved layouts, `0.04 ms` live drag collision previews, `Analyze` toolbar toggle, `Analysis` tab, and 8 independent 3D overlays (`106–121 FPS`).
 
 - **Parametric Room Architecture (`v0.3.0`)**: Editable `2.40–12.00 m` room width/length, `2.20–4.50 m` ceiling height, and `0.08–0.40 m` wall thickness via detached `Apply Changes` / `Cancel` draft with full boundary, height, and attachment validation.
 - **Multi-Wall Doors, Windows & Attachments**: Multiple doors and windows across `north`, `south`, `east`, and `west` walls using modular procedural assemblies, canonical `WallFrame` transforms, seamless meter-tiled wall panel UVs, exterior corner junction columns, synced meters/normalized inspector editing, viewport selection + wall-constrained dragging, toggleable dimension overlays & `Ceiling` override, explicit `openingAttachment` curtains, `wallAnchor` art, normalized `ceilingAnchor` pendant lights, and lossless `1.0.0 → 1.1.0` persistence migration.

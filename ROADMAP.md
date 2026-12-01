@@ -16,7 +16,7 @@ Status definitions:
 | **v0.1.0** | High-Fidelity Visual Foundation | `accepted` | Browser-native React + Three.js studio shell, realistic pre-furnished bedroom (4.8m × 4.2m × 2.8m), PBR materials, lighting, camera controls, automatic wall cutaway, top-down view, WebXR smoke check, asset manifest |
 | **v0.2.0** | Interactive Interior Editor | `accepted` | Searchable catalog with thumbnails, select/move/rotate/add/remove/duplicate furniture, grid snapping, boundary clamping, Undo/Redo command stack, local autosave |
 | **v0.3.0** | Dynamic Room Geometry | `accepted` | Configurable room width/length/height/wall thickness, multi-door & multi-window support on all 4 walls, deterministic wall decomposition, ceiling toggle, transactional resize |
-| **v0.4.0** | Spatial Intelligence Engine | `verified` | Oriented footprints, SAT collision detection & policy matrix, directional clearances, 0.10m walkable floor grid, per-door BFS reachability, 8 spatial overlays, ergonomic heuristic scorecard (awaiting acceptance on `release/v0.4.0`) |
+| **v0.4.0** | Spatial Intelligence Engine | `accepted` | Oriented footprints, SAT collision detection & policy matrix, directional clearances, 0.10m walkable floor grid, 4-connected BFS reachability, 8 spatial overlays, ergonomic heuristic scorecard, repaired default bedroom |
 | **v0.5.0** | Intelligent Layout Optimization | `planned` | FastAPI backend, candidate placement & constraint-aware search, weighted utility model, ranked layout alternatives, comparison UI, atomic apply |
 | **v0.6.0** | Conversational AI Interior Design Agent | `planned` | OpenRouter backend integration, structured NL intent → validated commands, design explanations, preview/confirm flow, labeled offline demo mode |
 | **v0.7.0** | Immersive Virtual Reality Experience | `planned` | Desktop WASD + mouse-look walkthrough, WebXR session, XR controllers, teleportation, snap turning, desktop-to-VR sync |
@@ -49,10 +49,10 @@ Status definitions:
 - Multiple doors/windows across West, South, East, North walls with sill heights and overlap validation
 - Deterministic wall segment decomposition around openings
 
-### v0.4.0 — Spatial Intelligence Engine (`verified`)
-- Pure TypeScript spatial engine (`src/spatial/`): 2D OBB + Y-interval SAT collision, interaction policy matrix (rugs, surface tops, verified desk kneehole nesting, soft curtain hem grace, vertical headroom), directional access & multi-wall doorway/window clearance zones
-- TypedArray `0.10 m` occupancy grid + `0.22 m` body-radius orthogonal BFS circulation reachability, multi-door connectivity, and reconstructed shortest paths
-- Real-time `0.09 ms` pointer drag collision preview, command validation with step-by-step legacy conflict repair, ergonomic `[0..100]` heuristic scorecard, `Analyze` toolbar toggle, and 8 independent 3D visual overlays
+### v0.4.0 — Spatial Intelligence Engine (`accepted`)
+- Pure TypeScript spatial engine (`src/spatial/`): 2D OBB + Y-interval SAT collision, interaction policy matrix (rugs, surface tops, verified desk kneehole nesting, soft curtain hem grace, ceiling pendant headroom), directional access & multi-wall doorway/window clearance zones
+- AABB-windowed TypedArray `0.10 m` occupancy grid + `0.22 m` body-radius 4-connected orthogonal BFS circulation reachability, multi-door connectivity, and reconstructed shortest grid paths (`3.11 ms` worst-case `12×12 m` 50-item stress)
+- Real-time `0.04 ms` pointer drag collision preview, command validation with step-by-step legacy conflict repair, repaired default bedroom (`1.36 m` wardrobe) + retained `LEGACY_DEFAULT_BEDROOM_CONFLICT_FIXTURE`, ergonomic `[0..100]` heuristic scorecard, `Analyze` toolbar toggle, and 8 independent 3D visual overlays
 
 ### v0.5.0 — Intelligent Layout Optimization (`planned`)
 - Python 3.12 + FastAPI + Pydantic + NumPy/SciPy service
