@@ -9,7 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- Future milestones (`v0.4.0` Spatial Intelligence Engine onward) remain `planned`.
+- Future milestones (`v0.5.0` Intelligent Layout Optimization onward) remain `planned`.
+
+---
+
+## [0.4.0] - 2026-12-01 (Verified on `release/v0.4.0`, Pending Owner Acceptance)
+
+### Added
+- **Pure Spatial Intelligence Engine (`src/spatial/`)**: Decoupled TypeScript computational geometry & ergonomics engine (zero React, Three.js, or Zustand dependencies) implementing 2D OBB + Y-interval SAT (`sat.ts`, `obb.ts`, `obbHelper.ts`), explicit interaction policy rules (`collisionPolicy.ts`: floor-cover exemption, `supportId` surface tops/siblings, verified `study_desk.glb` open kneehole nesting vs. drawer pedestal collisions, curtain hem grace, and `0.05 m` vertical pendant clearance), directional functional & multi-wall opening clearances (`clearances.ts`), TypedArray `0.10 m` occupancy/inflation grid (`0.22 m` human radius) + multi-door orthogonal BFS reachability (`circulationGrid.ts`), transparent normalized `[0..1]` sub-scores + composite `0..100` heuristic scorecard (`ergonomics.ts`), revision-cached full room analyzer + real-time O(N) drag preview (`analyzeRoom.ts`), and collision-free catalog/duplicate placement solver (`placementSearch.ts`).
+- **Catalog Spatial Profiles & Canonical Transform Sharing (`src/catalog/furnitureCatalog.ts`, `src/geometry/bounds.ts`)**: Shared `localXZToWorld` transform helper, GLB vertex-verified `localFront` orientations, `isFloorCover`, `seatHeight`, `accessProfile`, and verified `study_desk.glb` `deskClearance` opening dimensions while preserving `schemaVersion: "1.1.0"`.
+- **Command & Drag Collision Enforcement (`src/commands/furnitureCommands.ts`, `src/scene/useFurnitureDrag.ts`, `src/state/useStudioStore.ts`)**: Transactional hard-collision & legacy repair validation across `Add`, `Duplicate`, `Transform`, and architectural edits inside `CommandHistory(100)`, plus `0.09 ms` real-time red/amber/emerald pointer drag preview feedback (`analyzeQuickDragPreview`).
+- **Spatial Analysis Workspace & 8 Toggleable 3D Overlays (`src/components/SpatialAnalysisPanel.tsx`, `src/scene/SpatialAnalysisOverlay.tsx`, `EditGizmoOverlay.tsx`)**: Added `Analyze` toolbar button, `Analysis` sidebar tab with heuristic scorecard, honest `DEFAULT_BEDROOM_PROJECT` wardrobe-curtain finding (`81/100 -> 89/100` when shifted west to `1.36 m`), floor circulation statistics, `InstancedMesh` walkable grid up to `14,400` cells at `120 FPS`, `Show All`/`Hide All` layer controls, violation camera focusing, and automatic Presentation Mode hiding.
+- **Verification & Benchmark Suite**: Expanded Vitest suite to `76` tests across `16` files (`+20` new spatial unit & integration assertions) and added Playwright `spatial-intelligence.spec.ts` (`20` screenshots in `evidence/v0.4.0/`) alongside CPU latency & D3D11 Hardware Chrome GPU profiling (`evidence/v0.4.0/verification-report.md`).
 
 ---
 
