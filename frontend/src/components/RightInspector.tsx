@@ -5,21 +5,19 @@ import {
   ChevronRight,
   Copy,
   Crosshair,
-  DoorOpen,
   ExternalLink,
-  Info,
   Lock,
-  RotateCcw,
   SlidersHorizontal,
   Trash2,
   X,
 } from 'lucide-react';
 import { getCatalogItem } from '../catalog/furnitureCatalog';
 import { radToYawDeg, yawDegToRad } from '../geometry/bounds';
-import { QUALITY_PROFILES } from '../scene/qualityConfig';
 import { useStudioStore } from '../state/useStudioStore';
 import type { FurnitureInstance } from '../types/room';
 import { RestoreRoomDialog } from './RestoreRoomDialog';
+import { RoomDimensionsDraftPanel } from './RoomDimensionsDraftPanel';
+import { SelectedOpeningInspector } from './SelectedOpeningInspector';
 
 function SelectedObjectInspector({ item }: { item: FurnitureInstance }) {
   const catalogItem = getCatalogItem(item.catalogId);
@@ -48,6 +46,9 @@ function SelectedObjectInspector({ item }: { item: FurnitureInstance }) {
   const isFloorEditable = catalogItem.placementType === 'floor';
   const supportParent = item.supportId
     ? project.furniture.find((f) => f.id === item.supportId)
+    : undefined;
+  const hostOpening = item.openingAttachment
+    ? project.openings.find((o) => o.id === item.openingAttachment?.openingId)
     : undefined;
 
   const resetDrafts = () => {
@@ -204,7 +205,13 @@ function SelectedObjectInspector({ item }: { item: FurnitureInstance }) {
             <p className="mt-0.5 text-amber-900">
               {supportParent
                 ? `Anchored to ${supportParent.label}; moves automatically when its parent moves.`
-                : `Independent editing for ${catalogItem.placementType}-mounted objects is deferred beyond v0.2.0.`}
+                : hostOpening
+                  ? `Anchored to ${hostOpening.label}; repositions automatically when the window moves or changes walls.`
+                  : catalogItem.placementType === 'wall'
+                    ? 'Anchored to host wall frame and validated during room resizes.'
+                    : catalogItem.placementType === 'ceiling'
+                      ? 'Suspended from ceiling anchor and adjusts elevation when room height changes.'
+                      : `Independent editing for ${catalogItem.placementType}-mounted objects is deferred.`}
             </p>
           </div>
         </div>
@@ -353,14 +360,17 @@ function SelectedObjectInspector({ item }: { item: FurnitureInstance }) {
 export function RightInspector() {
   const project = useStudioStore((s) => s.project);
   const selectedItemId = useStudioStore((s) => s.selectedItemId);
+  const selectedOpeningId = useStudioStore((s) => s.selectedOpeningId);
   const rightSidebarOpen = useStudioStore((s) => s.rightSidebarOpen);
-  const qualityProfile = useStudioStore((s) => s.qualityProfile);
   const toggleRightSidebar = useStudioStore((s) => s.toggleRightSidebar);
   const restoreDefaultRoom = useStudioStore((s) => s.restoreDefaultRoom);
 
   const [confirmRestoreOpen, setConfirmRestoreOpen] = useState(false);
 
   const selectedItem = project.furniture.find((f) => f.id === selectedItemId);
+  const selectedOpening = !selectedItem
+    ? project.openings.find((o) => o.id === selectedOpeningId)
+    : undefined;
 
   if (!rightSidebarOpen) {
     return (
@@ -378,13 +388,6 @@ export function RightInspector() {
     );
   }
 
-  const area = (project.dimensions.width * project.dimensions.length).toFixed(2);
-  const volume = (
-    project.dimensions.width *
-    project.dimensions.length *
-    project.dimensions.height
-  ).toFixed(1);
-
   return (
     <>
       <aside
@@ -395,7 +398,11 @@ export function RightInspector() {
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="h-4 w-4 text-stone-600" />
             <h2 className="text-xs font-semibold tracking-wide text-stone-800 uppercase">
-              {selectedItem ? 'Object Inspector' : 'Room Properties'}
+              {selectedItem
+                ? 'Object Inspector'
+                : selectedOpening
+                  ? 'Opening Inspector'
+                  : 'Room Architecture'}
             </h2>
           </div>
           <button
@@ -414,87 +421,15 @@ export function RightInspector() {
               key={`${selectedItem.id}-${selectedItem.position[0].toFixed(3)}-${selectedItem.position[2].toFixed(3)}-${Math.round(radToYawDeg(selectedItem.rotationY))}`}
               item={selectedItem}
             />
+          ) : selectedOpening ? (
+            <SelectedOpeningInspector
+              key={`${selectedOpening.id}-${selectedOpening.wall}-${selectedOpening.normalizedPosition.toFixed(4)}-${selectedOpening.width.toFixed(2)}-${selectedOpening.height.toFixed(2)}-${selectedOpening.sillHeight.toFixed(2)}-${selectedOpening.label}`}
+              opening={selectedOpening}
+            />
           ) : (
-            <div className="space-y-4">
-              <section className="rounded-xl border border-stone-200 bg-white p-3">
-                <h3 className="text-xs font-semibold text-stone-900">{project.name}</h3>
-                <p className="mt-0.5 text-[11px] text-stone-500">
-                  Warm contemporary oak &amp; plaster bedroom
-                </p>
-
-                <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-lg bg-stone-50 p-2">
-                    <dt className="text-[10px] text-stone-500">Floor Area</dt>
-                    <dd className="font-semibold text-stone-900 tabular-nums">{area} m²</dd>
-                  </div>
-                  <div className="rounded-lg bg-stone-50 p-2">
-                    <dt className="text-[10px] text-stone-500">Room Volume</dt>
-                    <dd className="font-semibold text-stone-900 tabular-nums">{volume} m³</dd>
-                  </div>
-                  <div className="rounded-lg bg-stone-50 p-2">
-                    <dt className="text-[10px] text-stone-500">Width × Length</dt>
-                    <dd className="font-semibold text-stone-900 tabular-nums">
-                      {project.dimensions.width.toFixed(1)} ×{' '}
-                      {project.dimensions.length.toFixed(1)} m
-                    </dd>
-                  </div>
-                  <div className="rounded-lg bg-stone-50 p-2">
-                    <dt className="text-[10px] text-stone-500">Ceiling Height</dt>
-                    <dd className="font-semibold text-stone-900 tabular-nums">
-                      {project.dimensions.height.toFixed(1)} m
-                    </dd>
-                  </div>
-                </dl>
-              </section>
-
-              <section className="rounded-xl border border-stone-200 bg-white p-3">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
-                  <DoorOpen className="h-3.5 w-3.5" />
-                  <span>Architectural Openings</span>
-                </div>
-                <ul className="mt-2 space-y-2">
-                  {project.openings.map((op) => (
-                    <li
-                      key={op.id}
-                      className="rounded-lg border border-stone-100 bg-stone-50/70 px-2.5 py-2 text-xs"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-medium text-stone-800">{op.label}</span>
-                        <span className="rounded-sm bg-white px-1.5 py-0.5 text-[10px] font-medium text-stone-600 uppercase ring-1 ring-stone-200">
-                          {op.wall}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-[11px] text-stone-500 tabular-nums">
-                        {op.width.toFixed(2)} × {op.height.toFixed(2)} m · Sill{' '}
-                        {op.sillHeight.toFixed(2)} m
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-
-              <section className="rounded-xl border border-stone-200 bg-white p-3">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-stone-500 uppercase">
-                  <Info className="h-3.5 w-3.5" />
-                  <span>Editor &amp; Persistence</span>
-                </div>
-                <p className="mt-1.5 text-xs font-medium text-stone-900">
-                  {QUALITY_PROFILES[qualityProfile].label} Profile
-                </p>
-                <p className="mt-0.5 text-[11px] text-stone-500">
-                  Edits autosave locally in browser storage. Undo/Redo history is kept for
-                  the active session.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setConfirmRestoreOpen(true)}
-                  className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-100"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Restore Default Bedroom
-                </button>
-              </section>
-            </div>
+            <RoomDimensionsDraftPanel
+              onRequestRestore={() => setConfirmRestoreOpen(true)}
+            />
           )}
         </div>
       </aside>

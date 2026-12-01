@@ -11,9 +11,11 @@ import {
   Minimize2,
   MousePointer,
   Move,
+  PanelTop,
   Redo2,
   RotateCcw,
   RotateCw,
+  Ruler,
   Scan,
   Undo2,
 } from 'lucide-react';
@@ -40,6 +42,9 @@ export function TopToolbar() {
   const editMode = useStudioStore((s) => s.editMode);
   const snapEnabled = useStudioStore((s) => s.snapEnabled);
   const selectedItemId = useStudioStore((s) => s.selectedItemId);
+  const selectedOpeningId = useStudioStore((s) => s.selectedOpeningId);
+  const wallVisibility = useStudioStore((s) => s.wallVisibility);
+  const showDimensionsOverlay = useStudioStore((s) => s.showDimensionsOverlay);
   const qualityProfile = useStudioStore((s) => s.qualityProfile);
   const webxrStatus = useStudioStore((s) => s.webxrStatus);
   const saveStatus = useStudioStore((s) => s.saveStatus);
@@ -55,6 +60,8 @@ export function TopToolbar() {
   const setQualityProfile = useStudioStore((s) => s.setQualityProfile);
   const fitRoom = useStudioStore((s) => s.fitRoom);
   const resetView = useStudioStore((s) => s.resetView);
+  const toggleCeilingVisibility = useStudioStore((s) => s.toggleCeilingVisibility);
+  const setShowDimensionsOverlay = useStudioStore((s) => s.setShowDimensionsOverlay);
   const undo = useStudioStore((s) => s.undo);
   const redo = useStudioStore((s) => s.redo);
   const enterPresentationMode = useStudioStore((s) => s.enterPresentationMode);
@@ -155,7 +162,8 @@ export function TopToolbar() {
           {EDIT_MODES.map(({ id, label, shortcut, icon: Icon }) => {
             const active = editMode === id;
             const disabled =
-              id !== 'select' && Boolean(selectedItem) && !canTransformSelected;
+              id !== 'select' &&
+              (Boolean(selectedOpeningId) || (Boolean(selectedItem) && !canTransformSelected));
             return (
               <button
                 key={id}
@@ -245,6 +253,40 @@ export function TopToolbar() {
           >
             <RotateCcw className="h-3.5 w-3.5" />
             <span className="hidden 2xl:inline">Reset</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-label="Toggle ceiling"
+            aria-pressed={wallVisibility.ceiling}
+            onClick={toggleCeilingVisibility}
+            title={wallVisibility.ceiling ? 'Hide ceiling slab' : 'Show ceiling slab'}
+            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+              wallVisibility.ceiling
+                ? 'border-amber-700/40 bg-amber-700/10 text-amber-900'
+                : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50 hover:text-stone-900'
+            }`}
+          >
+            <PanelTop className="h-3.5 w-3.5" />
+            <span className="hidden 2xl:inline">Ceiling</span>
+          </button>
+
+          <button
+            type="button"
+            aria-label="Toggle dimensions overlay"
+            aria-pressed={showDimensionsOverlay}
+            onClick={() => setShowDimensionsOverlay(!showDimensionsOverlay)}
+            title="Toggle room and opening dimension measurements"
+            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+              showDimensionsOverlay
+                ? 'border-amber-700/40 bg-amber-700/10 text-amber-900'
+                : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50 hover:text-stone-900'
+            }`}
+          >
+            <Ruler className="h-3.5 w-3.5" />
+            <span className="hidden 2xl:inline">Measure</span>
           </button>
         </div>
       </div>

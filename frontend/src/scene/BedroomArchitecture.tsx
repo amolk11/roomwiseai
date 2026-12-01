@@ -1,10 +1,18 @@
 import { useEffect, useMemo } from 'react';
-import { useGLTF, useTexture } from '@react-three/drei';
+import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
-import { decomposeWallWithOpenings } from '../geometry/roomCutaway';
+import {
+  decomposeWallWithOpenings,
+  getBaseboardSegments,
+  getExteriorCornerColumns,
+} from '../geometry/roomCutaway';
+import { WALL_SIDES, getWallFrame } from '../geometry/wallFrame';
 import { useStudioStore } from '../state/useStudioStore';
-import type { RoomOpening, WallOrientation } from '../types/room';
+import type { RoomDimensions, RoomOpening, WallSide } from '../types/room';
+import { OpeningAssembly } from './OpeningAssembly';
 import { QUALITY_PROFILES } from './qualityConfig';
+
+const PLASTER_TILE_METERS = 1.6;
 
 function configureRepeatTexture(
   tex: THREE.Texture,
@@ -21,90 +29,105 @@ function configureRepeatTexture(
   tex.needsUpdate = true;
 }
 
+/**
+ * Generates a BoxGeometry whose UV coordinates match continuous physical meters along
+ * the wall plane (`u`, `v`), ensuring plaster normal/roughness maps never stretch or show seams
+ * between narrow piers, sills, headers, or wider walls.
+ */
+function createWallPanelGeometry(
+  panelWidth: number,
+  panelHeight: number,
+  wallThickness: number,
+  uStart: number,
+  vBottom: number,
+): THREE.BoxGeometry {
+  const geom = new THREE.BoxGeometry(panelWidth, panelHeight, wallThickness);
+  const posAttr = geom.getAttribute('position');
+  const normAttr = geom.getAttribute('normal');
+  const uvAttr = geom.getAttribute('uv');
+
+  for (let i = 0; i < posAttr.count; i++) {
+    const lx = posAttr.getX(i);
+    const ly = posAttr.getY(i);
+    const lz = posAttr.getZ(i);
+    const nx = Math.abs(normAttr.getX(i));
+    const ny = Math.abs(normAttr.getY(i));
+
+    let worldU = uStart + panelWidth * 0.5 + lx;
+    let worldV = vBottom + panelHeight * 0.5 + ly;
+    if (nx > 0.5) {
+      // Side jamb faces map depth (lz) x height (ly)
+      worldU = lz + wallThickness * 0.5;
+      worldV = vBottom + panelHeight * 0.5 + ly;
+    } else if (ny > 0.5) {
+      // Top/bottom cut edges map span x thickness
+      worldU = uStart + panelWidth * 0.5 + lx;
+      worldV = lz + wallThickness * 0.5;
+    }
+
+    uvAttr.setXY(i, worldU / PLASTER_TILE_METERS, worldV / PLASTER_TILE_METERS);
+  }
+  uvAttr.needsUpdate = true;
+  return geom;
+}
+
+interface WallPanelMeshProps {
+  centerAlongWall: number;
+  centerY: number;
+  width: number;
+  height: number;
+  wallThickness: number;
+  materials: THREE.Material[];
+  castShadow: boolean;
+}
+
+function WallPanelMesh({
+  centerAlongWall,
+  centerY,
+  width,
+  height,
+  wallThickness,
+  materials,
+  castShadow,
+}: WallPanelMeshProps) {
+  const geometry = useMemo(
+    () =>
+      createWallPanelGeometry(
+        width,
+        height,
+        wallThickness,
+        centerAlongWall - width * 0.5,
+        centerY - height * 0.5,
+      ),
+    [width, height, wallThickness, centerAlongWall, centerY],
+  );
+
+  useEffect(() => {
+    return () => {
+      geometry.dispose();
+    };
+  }, [geometry]);
+
+  return (
+    <mesh
+      position={[centerAlongWall, centerY, -wallThickness * 0.5]}
+      geometry={geometry}
+      material={materials}
+      castShadow={castShadow}
+      receiveShadow
+    />
+  );
+}
+
 interface WallAssemblyProps {
-  wall: WallOrientation;
+  wall: WallSide;
   visible: boolean;
   castWallShadow: boolean;
   openings: RoomOpening[];
   wallMaterial: THREE.Material;
   cutEdgeMaterial: THREE.Material;
   baseboardMaterial: THREE.Material;
-  width: number;
-  length: number;
-  height: number;
-  wallThickness: number;
-}
-
-function OpeningFixture({
-  opening,
-  wallSpan,
-  wallThickness,
-  castDoorShadow,
-}: {
-  opening: RoomOpening;
-  wallSpan: number;
-  wallThickness: number;
-  castDoorShadow: boolean;
-}) {
-  const { scene: doorScene } = useGLTF('/assets/models/bedroom_door.glb');
-  const { scene: windowScene } = useGLTF('/assets/models/bedroom_window.glb');
-
-  const model = useMemo(() => {
-    const src = opening.kind === 'door' ? doorScene : windowScene;
-    const cloned = src.clone(true);
-    cloned.traverse((obj) => {
-      if (obj instanceof THREE.Mesh) {
-        obj.castShadow = opening.kind === 'door' && castDoorShadow;
-        obj.receiveShadow = true;
-        if (obj.material instanceof THREE.MeshStandardMaterial) {
-          const matName = obj.material.name.toLowerCase();
-          if (matName.includes('glass')) {
-            const glassMat = new THREE.MeshPhysicalMaterial({
-              color: '#dbeafe',
-              transparent: true,
-              opacity: 0.2,
-              roughness: 0.08,
-              metalness: 0.05,
-              reflectivity: 0.85,
-              depthWrite: false,
-            });
-            obj.material = glassMat;
-            obj.castShadow = false;
-          } else if (matName.includes('handle') || matName.includes('lock')) {
-            const metalMat = obj.material.clone();
-            metalMat.color.set('#b4a796');
-            metalMat.metalness = 0.85;
-            metalMat.roughness = 0.28;
-            obj.material = metalMat;
-          } else if (matName.includes('frame') || matName.includes('white')) {
-            const frameMat = obj.material.clone();
-            frameMat.color.set(opening.kind === 'door' ? '#e8e2d7' : '#3a3733');
-            frameMat.roughness = 0.55;
-            frameMat.metalness = opening.kind === 'window' ? 0.25 : 0.0;
-            obj.material = frameMat;
-          }
-        }
-      }
-    });
-    return cloned;
-  }, [doorScene, windowScene, opening.kind, castDoorShadow]);
-
-  const xAlong = opening.normalizedPosition * wallSpan;
-  const nativeW = opening.kind === 'door' ? 0.96 : 1.1;
-  const nativeH = opening.kind === 'door' ? 2.1 : 1.3;
-  const nativeD = opening.kind === 'door' ? 0.175 : 0.313;
-
-  return (
-    <primitive
-      object={model}
-      position={[xAlong, opening.sillHeight, -wallThickness * 0.5]}
-      scale={[
-        opening.width / nativeW,
-        opening.height / nativeH,
-        (wallThickness + 0.03) / nativeD,
-      ]}
-    />
-  );
+  dimensions: RoomDimensions;
 }
 
 function WallAssembly({
@@ -115,56 +138,20 @@ function WallAssembly({
   wallMaterial,
   cutEdgeMaterial,
   baseboardMaterial,
-  width,
-  length,
-  height,
-  wallThickness,
+  dimensions,
 }: WallAssemblyProps) {
-  const span = wall === 'south' || wall === 'north' ? width : length;
+  const frame = useMemo(() => getWallFrame(wall, dimensions), [wall, dimensions]);
   const wallOpenings = useMemo(
     () => openings.filter((o) => o.wall === wall),
     [openings, wall],
   );
   const panels = useMemo(
-    () => decomposeWallWithOpenings(span, height, wallOpenings),
-    [span, height, wallOpenings],
+    () => decomposeWallWithOpenings(frame.span, frame.height, wallOpenings),
+    [frame.span, frame.height, wallOpenings],
   );
+  const baseboardSegments = useMemo(() => getBaseboardSegments(panels), [panels]);
 
-  // Transform maps local wall space (X: 0..span, Y: 0..height, Z: -wallThickness..0 outside)
-  // onto the room perimeter with interior faces strictly at X=0, X=width, Z=0, Z=length.
-  const transform = useMemo(() => {
-    switch (wall) {
-      case 'south':
-        return {
-          position: [0, 0, 0] as [number, number, number],
-          rotation: [0, 0, 0] as [number, number, number],
-        };
-      case 'north':
-        return {
-          position: [width, 0, length] as [number, number, number],
-          rotation: [0, Math.PI, 0] as [number, number, number],
-        };
-      case 'west':
-        return {
-          position: [0, 0, length] as [number, number, number],
-          rotation: [0, -Math.PI / 2, 0] as [number, number, number],
-        };
-      case 'east':
-        return {
-          position: [width, 0, 0] as [number, number, number],
-          rotation: [0, Math.PI / 2, 0] as [number, number, number],
-        };
-    }
-  }, [wall, width, length]);
-
-  // Baseboards along floor-touching segments (panels touching Y = 0)
-  const baseboardSegments = useMemo(
-    () =>
-      panels.filter((p) => p.centerY - p.height / 2 < 0.01 && p.width > 0.02),
-    [panels],
-  );
-
-  // Top dark architectural cut cap for clean dollhouse section lines
+  // Top dark architectural cut cap (+Y face index 2) gives crisp Dollhouse section edges
   const materials = useMemo(
     () => [
       wallMaterial,
@@ -180,23 +167,23 @@ function WallAssembly({
   return (
     <group
       name={`wall-${wall}`}
-      position={transform.position}
-      rotation={transform.rotation}
+      position={frame.origin}
+      rotation={[0, frame.rotationY, 0]}
       visible={visible}
     >
       {panels.map((panel, idx) => (
-        <mesh
+        <WallPanelMesh
           key={`${wall}-panel-${idx}`}
-          position={[panel.centerAlongWall, panel.centerY, -wallThickness * 0.5]}
-          material={materials}
+          centerAlongWall={panel.centerAlongWall}
+          centerY={panel.centerY}
+          width={panel.width}
+          height={panel.height}
+          wallThickness={frame.wallThickness}
+          materials={materials}
           castShadow={visible && castWallShadow}
-          receiveShadow
-        >
-          <boxGeometry args={[panel.width, panel.height, wallThickness]} />
-        </mesh>
+        />
       ))}
 
-      {/* Crisp oak baseboard along interior face */}
       {baseboardSegments.map((seg, idx) => (
         <mesh
           key={`${wall}-baseboard-${idx}`}
@@ -208,14 +195,14 @@ function WallAssembly({
         </mesh>
       ))}
 
-      {/* Doors and windows mounted inside wall openings */}
       {wallOpenings.map((opening) => (
-        <OpeningFixture
+        <OpeningAssembly
           key={opening.id}
           opening={opening}
-          wallSpan={span}
-          wallThickness={wallThickness}
+          wallSpan={frame.span}
+          wallThickness={frame.wallThickness}
           castDoorShadow={castWallShadow}
+          hostWallVisible={visible}
         />
       ))}
     </group>
@@ -229,6 +216,7 @@ export function BedroomArchitecture() {
   const viewMode = useStudioStore((s) => s.viewMode);
   const qualityProfile = useStudioStore((s) => s.qualityProfile);
   const selectItem = useStudioStore((s) => s.selectItem);
+  const selectOpening = useStudioStore((s) => s.selectOpening);
 
   const { width, length, height, wallThickness, floorThickness } = dimensions;
   const anisotropy = QUALITY_PROFILES[qualityProfile].maxAnisotropy;
@@ -245,15 +233,15 @@ export function BedroomArchitecture() {
   });
 
   useEffect(() => {
-    // Poly Haven plank_flooring_02 real-world physical span is 1.98m x 1.98m
+    // Poly Haven plank_flooring_02 real-world physical tile is 1.98m x 1.98m
     const rx = width / 1.98;
     const ry = length / 1.98;
     configureRepeatTexture(floorMaps.map, rx, ry, true, anisotropy);
     configureRepeatTexture(floorMaps.normalMap, rx, ry, false, anisotropy);
     configureRepeatTexture(floorMaps.roughnessMap, rx, ry, false, anisotropy);
 
-    configureRepeatTexture(wallMaps.normalMap, 2.2, 1.4, false, anisotropy);
-    configureRepeatTexture(wallMaps.roughnessMap, 2.2, 1.4, false, anisotropy);
+    configureRepeatTexture(wallMaps.normalMap, 1, 1, false, anisotropy);
+    configureRepeatTexture(wallMaps.roughnessMap, 1, 1, false, anisotropy);
   }, [floorMaps, wallMaps, width, length, anisotropy]);
 
   const floorMaterial = useMemo(
@@ -325,6 +313,18 @@ export function BedroomArchitecture() {
     [],
   );
 
+  const cornerMaterials = useMemo(
+    () => [
+      wallMaterial,
+      wallMaterial,
+      cutEdgeMaterial,
+      wallMaterial,
+      wallMaterial,
+      wallMaterial,
+    ],
+    [wallMaterial, cutEdgeMaterial],
+  );
+
   useEffect(() => {
     return () => {
       floorMaterial.dispose();
@@ -343,26 +343,32 @@ export function BedroomArchitecture() {
     ceilingMaterial,
   ]);
 
+  const cornerColumns = useMemo(() => getExteriorCornerColumns(dimensions), [dimensions]);
   const outerWidth = width + wallThickness * 2;
   const outerLength = length + wallThickness * 2;
 
+  const clearSelection = () => {
+    selectItem(null);
+    selectOpening(null);
+  };
+
   return (
     <group name="bedroom-architecture">
-      {/* Studio backdrop floor plane under the architectural plinth */}
+      {/* Studio backdrop ground plane */}
       <mesh
         position={[width * 0.5, -floorThickness - 0.002, length * 0.5]}
         rotation={[-Math.PI / 2, 0, 0]}
         receiveShadow
         onClick={(e) => {
           e.stopPropagation();
-          selectItem(null);
+          clearSelection();
         }}
       >
-        <planeGeometry args={[40, 40]} />
+        <planeGeometry args={[64, 64]} />
         <meshStandardMaterial color="#eae5dc" roughness={0.98} metalness={0} />
       </mesh>
 
-      {/* Architectural maquette plinth slab beneath room floor (2mm clearance below Y=0 to prevent Z-fighting) */}
+      {/* Architectural maquette plinth slab beneath interior floor */}
       <mesh
         position={[width * 0.5, -floorThickness * 0.5 - 0.002, length * 0.5]}
         material={plinthMaterial}
@@ -380,14 +386,14 @@ export function BedroomArchitecture() {
         receiveShadow
         onClick={(e) => {
           e.stopPropagation();
-          selectItem(null);
+          clearSelection();
         }}
       >
         <planeGeometry args={[width, length]} />
       </mesh>
 
-      {/* Four perimeter walls with physical cutouts and camera-aware cutaway */}
-      {(['west', 'south', 'east', 'north'] as WallOrientation[]).map((wall) => (
+      {/* Four perimeter walls via canonical WallFrame transforms and cutaway visibility */}
+      {WALL_SIDES.map((wall) => (
         <WallAssembly
           key={wall}
           wall={wall}
@@ -397,14 +403,30 @@ export function BedroomArchitecture() {
           wallMaterial={wallMaterial}
           cutEdgeMaterial={cutEdgeMaterial}
           baseboardMaterial={baseboardMaterial}
-          width={width}
-          length={length}
-          height={height}
-          wallThickness={wallThickness}
+          dimensions={dimensions}
         />
       ))}
 
-      {/* Ceiling slab (shown in Room View only) */}
+      {/* Exterior corner columns closing orthogonal wall junctions cleanly */}
+      {cornerColumns.map((col) => {
+        const cornerVisible =
+          wallVisibility[col.adjacentWalls[0]] && wallVisibility[col.adjacentWalls[1]];
+        return (
+          <mesh
+            key={col.key}
+            name={col.key}
+            position={col.center}
+            material={cornerMaterials}
+            visible={cornerVisible}
+            castShadow={cornerVisible && viewMode === 'room'}
+            receiveShadow
+          >
+            <boxGeometry args={col.size} />
+          </mesh>
+        );
+      })}
+
+      {/* Ceiling slab (visible in Room View or when Ceiling override is enabled) */}
       <mesh
         name="room-ceiling"
         position={[width * 0.5, height + 0.04, length * 0.5]}

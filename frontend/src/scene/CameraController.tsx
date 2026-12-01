@@ -12,6 +12,11 @@ import {
   computeCameraPresetPose,
   computeWallVisibility,
 } from '../geometry/roomCutaway';
+import {
+  getOpeningInwardNormal,
+  getOpeningWorldCenter,
+  getWallInwardNormal,
+} from '../geometry/wallFrame';
 import { useStudioStore } from '../state/useStudioStore';
 
 export function CameraController() {
@@ -19,8 +24,8 @@ export function CameraController() {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
 
   const dimensions = useStudioStore((s) => s.project.dimensions);
-  const furniture = useStudioStore((s) => s.project.furniture);
   const viewMode = useStudioStore((s) => s.viewMode);
+  const ceilingOverride = useStudioStore((s) => s.ceilingOverride);
   const isTransforming = useStudioStore((s) => s.isTransforming);
   const cameraAction = useStudioStore((s) => s.cameraAction);
   const setWallVisibility = useStudioStore((s) => s.setWallVisibility);
@@ -47,22 +52,42 @@ export function CameraController() {
   });
 
   useEffect(() => {
-    const cx = dimensions.width * 0.5;
-    const cz = dimensions.length * 0.5;
+    const state = useStudioStore.getState();
+    const dims = state.project.dimensions;
+    const furnitureList = state.project.furniture;
+    const openingList = state.project.openings;
+    const currentViewMode = state.viewMode;
+    const cx = dims.width * 0.5;
+    const cz = dims.length * 0.5;
 
     if (cameraAction.type === 'focus') {
-      const item = furniture.find((f) => f.id === cameraAction.itemId);
+      const item = furnitureList.find((f) => f.id === cameraAction.itemId);
       const catalog = item ? getCatalogItem(item.catalogId) : undefined;
       if (item && catalog) {
         const focusY = item.position[1] + Math.min(catalog.dimensions.height * 0.5, 0.9);
         const lookAt = new THREE.Vector3(item.position[0], focusY, item.position[2]);
+        if (item.attachedWall) {
+          const normal = getWallInwardNormal(item.attachedWall);
+          transitionRef.current = {
+            active: true,
+            snap: currentViewMode === 'top-down',
+            targetPos: new THREE.Vector3(
+              item.position[0] + normal[0] * 2.5,
+              Math.max(1.25, focusY + 0.35),
+              item.position[2] + normal[2] * 2.5,
+            ),
+            targetLook: lookAt,
+            targetOrthoZoom: null,
+          };
+          return;
+        }
         const span = Math.max(catalog.dimensions.width, catalog.dimensions.depth, 1.0);
         const offsetDist = Math.max(2.1, span * 1.45);
         const dirX = item.position[0] < cx + 0.4 ? 1 : -1;
         const dirZ = item.position[2] < cz + 0.3 ? -1 : 1;
         transitionRef.current = {
           active: true,
-          snap: viewMode === 'top-down',
+          snap: currentViewMode === 'top-down',
           targetPos: new THREE.Vector3(
             item.position[0] + dirX * offsetDist * 0.8,
             focusY + 1.25,
@@ -75,22 +100,43 @@ export function CameraController() {
       }
     }
 
+    if (cameraAction.type === 'focus-opening') {
+      const op = openingList.find((o) => o.id === cameraAction.openingId);
+      if (op) {
+        const center = getOpeningWorldCenter(op, dims);
+        const normal = getOpeningInwardNormal(op);
+        const dist = Math.max(2.2, Math.max(op.width, op.height) * 1.4);
+        transitionRef.current = {
+          active: true,
+          snap: currentViewMode === 'top-down',
+          targetPos: new THREE.Vector3(
+            center[0] + normal[0] * dist,
+            Math.max(1.2, center[1] + 0.4),
+            center[2] + normal[2] * dist,
+          ),
+          targetLook: new THREE.Vector3(center[0], center[1], center[2]),
+          targetOrthoZoom: null,
+        };
+        return;
+      }
+    }
+
     const modeForPose =
       cameraAction.type === 'reset'
         ? 'dollhouse'
         : cameraAction.type === 'preset'
           ? cameraAction.viewMode
-          : viewMode;
+          : currentViewMode;
 
-    const pose = computeCameraPresetPose(dimensions, modeForPose);
+    const pose = computeCameraPresetPose(dims, modeForPose);
 
     const fitZoom =
       modeForPose === 'top-down'
         ? Math.max(
-            40,
+            24,
             Math.min(
-              (size.width * 0.74) / (dimensions.width + 0.6),
-              (size.height * 0.74) / (dimensions.length + 0.6),
+              (size.width * 0.74) / (dims.width + 0.8),
+              (size.height * 0.74) / (dims.length + 0.8),
             ),
           )
         : null;
@@ -102,7 +148,7 @@ export function CameraController() {
       targetLook: new THREE.Vector3(...pose.target),
       targetOrthoZoom: fitZoom,
     };
-  }, [cameraAction, dimensions, furniture, viewMode, size.width, size.height]);
+  }, [cameraAction, size.width, size.height]);
 
   useFrame((state, delta) => {
     const cam = state.camera;
@@ -143,6 +189,7 @@ export function CameraController() {
       [cam.position.x, cam.position.y, cam.position.z],
       dimensions,
       viewMode,
+      ceilingOverride,
     );
     setWallVisibility(visibility);
 
@@ -176,6 +223,8 @@ export function CameraController() {
 
   const isTopDown = viewMode === 'top-down';
   const defaultPose = computeCameraPresetPose(dimensions, 'dollhouse');
+  const maxSpan = Math.max(dimensions.width, dimensions.length);
+  const maxCamDist = Math.max(14, maxSpan * 2.8);
 
   useEffect(() => {
     const ctrl = controlsRef.current;
@@ -195,15 +244,15 @@ export function CameraController() {
         makeDefault={!isTopDown}
         fov={42}
         near={0.1}
-        far={80}
+        far={120}
         position={defaultPose.position}
       />
       <OrthographicCamera
         makeDefault={isTopDown}
         near={0.1}
-        far={80}
+        far={120}
         zoom={115}
-        position={[dimensions.width * 0.5, 9, dimensions.length * 0.5 + 0.001]}
+        position={[dimensions.width * 0.5, Math.max(9, maxSpan * 1.85), dimensions.length * 0.5 - 0.001]}
       />
       <OrbitControls
         ref={controlsRef}
@@ -216,8 +265,8 @@ export function CameraController() {
         enablePan
         enableZoom
         minDistance={isTopDown ? undefined : 1.35}
-        maxDistance={isTopDown ? undefined : 13.5}
-        minZoom={isTopDown ? 45 : undefined}
+        maxDistance={isTopDown ? undefined : maxCamDist}
+        minZoom={isTopDown ? 22 : undefined}
         maxZoom={isTopDown ? 260 : undefined}
         minPolarAngle={isTopDown ? 0 : 0.14}
         maxPolarAngle={

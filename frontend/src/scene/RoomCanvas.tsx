@@ -8,6 +8,7 @@ import { CameraController } from './CameraController';
 import { FurnitureItemMesh } from './FurnitureItemMesh';
 import { LightingRig } from './LightingRig';
 import { QUALITY_PROFILES } from './qualityConfig';
+import { RoomDimensionsOverlay } from './RoomDimensionsOverlay';
 
 function SceneLoadingOverlay() {
   const { active, progress, errors } = useProgress();
@@ -47,6 +48,7 @@ export function RoomCanvas() {
   const furniture = useStudioStore((s) => s.project.furniture);
   const qualityProfile = useStudioStore((s) => s.qualityProfile);
   const selectItem = useStudioStore((s) => s.selectItem);
+  const selectOpening = useStudioStore((s) => s.selectOpening);
   const setSceneError = useStudioStore((s) => s.setSceneError);
   const [contextLost, setContextLost] = useState(false);
 
@@ -106,16 +108,20 @@ export function RoomCanvas() {
           preserveDrawingBuffer: true,
         }}
         onCreated={handleCreated}
-        onPointerMissed={() => selectItem(null)}
+        onPointerMissed={() => {
+          selectItem(null);
+          selectOpening(null);
+        }}
       >
         <color attach="background" args={['#eae5dc']} />
-        <fog attach="fog" args={['#eae5dc', 16, 36]} />
+        <fog attach="fog" args={['#eae5dc', 28, 72]} />
 
         <CameraController />
 
         <Suspense fallback={null}>
           <LightingRig />
           <BedroomArchitecture />
+          <RoomDimensionsOverlay />
           <group name="bedroom-furniture">
             {furniture.map((item) => (
               <FurnitureItemMesh key={item.id} instance={item} />
