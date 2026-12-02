@@ -9,7 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- Future milestones (`v0.5.0` Intelligent Layout Optimization onward) remain `planned`.
+- Future milestones (`v0.6.0` Conversational AI Interior Design Agent onward) remain `planned`.
+
+---
+
+## [0.5.0] - 2026-12-02
+
+### Added
+- **Architecture Decision (`ADR-002`)**: Approved client-side Web Worker optimization reusing `frontend/src/spatial/` directly (`docs/decisions/ADR-002-client-worker-optimization-architecture.md`), deferring Python/FastAPI to `v0.6.0` for server-side OpenRouter key isolation.
+- **Pure Optimization Engine (`src/optimization/`)**: Implemented deterministic `Mulberry32` PRNG (`prng.ts`), normalized `[0..1]` multi-objective utility (`U = 0.30E + 0.25S + 0.20C + 0.10L + 0.15P`, `utility.ts`), hard constraint & parent-protecting lock propagation plus strict malformed-payload rejection (`constraints.ts`), wall-aware multi-start constructive seeding (`candidateGenerator.ts`), 5 neighborhood move operators (`neighborhood.ts`), seeded simulated annealing (`annealing.ts`), catalog-aware rotational symmetry & RMSD diversity filtering + factual explanations (`diversity.ts`), and 7-stage evaluation pipeline (`stagedSearch.ts`).
+- **Off-Thread Web Worker & Synchronous-Terminate Client (`src/workers/layoutOptimizer.worker.ts`, `src/services/optimizationWorkerClient.ts`)**: Added module Web Worker with cooperative `16`-eval chunked yielding, `0.4 ms` median synchronous worker termination on cancel, single-flight request tracking, and stale `baseRevisionKey` / `requestId` / `requestConfigSignature` rejection.
+- **Optimize Workspace, Non-Destructive Preview & Atomic Apply (`src/components/OptimizationPanel.tsx`, `PreviewBanner.tsx`, `src/commands/optimizationCommands.ts`)**: Added `Optimize` toolbar button & sidebar tab, 5 preference presets, custom weight sliders, per-item furniture locks, `Previewing Option #k` banner synchronized across meshes/lights/shadows/overlays with percentage-point (`pp`) utility deltas and zero `CommandHistory` or `localStorage` mutation, and single-Undo `ApplyOptimizedLayoutCommand`.
+- **Verification & Benchmarks**: Expanded Vitest suite to `87` tests across `19` files, verified Playwright `layout-optimization.spec.ts` (`7/7` E2E specs passing, `22` screenshots in `evidence/v0.5.0/`), and documented `10`-scenario benchmarks (`+0.1540` / `+15.4 pp` utility & `+0.6942` circulation repair on legacy poor layout) and Chrome D3D11 frame-time / cancellation stats in `evidence/v0.5.0/verification-report.md`.
 
 ---
 

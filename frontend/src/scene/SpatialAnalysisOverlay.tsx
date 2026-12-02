@@ -3,7 +3,11 @@ import { Html, Line } from '@react-three/drei';
 import * as THREE from 'three';
 import { getFurnitureOBB } from '../spatial/obb';
 import type { OBB2D } from '../spatial/types';
-import { useStudioStore } from '../state/useStudioStore';
+import {
+  selectDisplayedProject,
+  selectDisplayedSpatialReport,
+  useStudioStore,
+} from '../state/useStudioStore';
 
 function OBBQuadOutline({
   obb,
@@ -74,7 +78,7 @@ function CirculationGridInstanced({
   showReachable: boolean;
   showUnreachable: boolean;
 }) {
-  const circulation = useStudioStore((s) => s.spatialReport.circulation);
+  const circulation = useStudioStore((s) => selectDisplayedSpatialReport(s).circulation);
   const meshRef = useRef<THREE.InstancedMesh | null>(null);
 
   const visibleCells = useMemo(() => {
@@ -145,8 +149,8 @@ function CirculationGridInstanced({
  * Never alters authoritative geometry, blocks raycasts, or renders in Presentation Mode.
  */
 export function SpatialAnalysisOverlay() {
-  const project = useStudioStore((s) => s.project);
-  const spatialReport = useStudioStore((s) => s.spatialReport);
+  const project = useStudioStore(selectDisplayedProject);
+  const spatialReport = useStudioStore(selectDisplayedSpatialReport);
   const analysisOverlaysActive = useStudioStore((s) => s.analysisOverlaysActive);
   const spatialLayers = useStudioStore((s) => s.spatialLayers);
   const selectedViolationId = useStudioStore((s) => s.selectedViolationId);

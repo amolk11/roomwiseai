@@ -18,6 +18,7 @@ import {
   RotateCw,
   Ruler,
   Scan,
+  Sparkles,
   Undo2,
 } from 'lucide-react';
 import { getCatalogItem } from '../catalog/furnitureCatalog';
@@ -47,6 +48,7 @@ export function TopToolbar() {
   const wallVisibility = useStudioStore((s) => s.wallVisibility);
   const showDimensionsOverlay = useStudioStore((s) => s.showDimensionsOverlay);
   const analysisOverlaysActive = useStudioStore((s) => s.analysisOverlaysActive);
+  const leftSidebarTab = useStudioStore((s) => s.leftSidebarTab);
   const spatialReport = useStudioStore((s) => s.spatialReport);
   const qualityProfile = useStudioStore((s) => s.qualityProfile);
   const webxrStatus = useStudioStore((s) => s.webxrStatus);
@@ -66,6 +68,7 @@ export function TopToolbar() {
   const toggleCeilingVisibility = useStudioStore((s) => s.toggleCeilingVisibility);
   const setShowDimensionsOverlay = useStudioStore((s) => s.setShowDimensionsOverlay);
   const toggleAnalyzeMode = useStudioStore((s) => s.toggleAnalyzeMode);
+  const openOptimizeWorkspace = useStudioStore((s) => s.openOptimizeWorkspace);
   const undo = useStudioStore((s) => s.undo);
   const redo = useStudioStore((s) => s.redo);
   const enterPresentationMode = useStudioStore((s) => s.enterPresentationMode);
@@ -322,6 +325,22 @@ export function TopToolbar() {
                 {spatialReport.ergonomics.overallScore}
               </span>
             )}
+          </button>
+
+          <button
+            type="button"
+            aria-label="Open layout optimization"
+            aria-pressed={leftSidebarTab === 'optimize'}
+            onClick={openOptimizeWorkspace}
+            title="Open intelligent layout optimization workspace"
+            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+              leftSidebarTab === 'optimize'
+                ? 'border-amber-700/40 bg-amber-700/10 text-amber-900'
+                : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50 hover:text-stone-900'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span className="hidden 2xl:inline">Optimize</span>
           </button>
         </div>
       </div>

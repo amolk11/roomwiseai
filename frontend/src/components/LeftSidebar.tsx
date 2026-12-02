@@ -11,6 +11,7 @@ import {
   Lamp,
   LayoutGrid,
   List,
+  Lock,
   Plus,
   RotateCcw,
   Sparkles,
@@ -23,6 +24,7 @@ import { useStudioStore } from '../state/useStudioStore';
 import type { FurnitureCategory, RoomOpening, WallOrientation, WallSide } from '../types/room';
 import { CatalogPanel } from './CatalogPanel';
 import { ConfirmOpeningDeleteDialog } from './ConfirmOpeningDeleteDialog';
+import { OptimizationPanel } from './OptimizationPanel';
 import { RestoreRoomDialog } from './RestoreRoomDialog';
 import { SpatialAnalysisPanel } from './SpatialAnalysisPanel';
 
@@ -57,6 +59,7 @@ export function LeftSidebar() {
   const activeTab = useStudioStore((s) => s.leftSidebarTab);
   const setActiveTab = useStudioStore((s) => s.setLeftSidebarTab);
   const spatialSummary = useStudioStore((s) => s.spatialReport.summary);
+  const optimizationLocks = useStudioStore((s) => s.optimizationLocks);
 
   const [confirmRestoreOpen, setConfirmRestoreOpen] = useState(false);
   const [targetWall, setTargetWall] = useState<WallSide>('east');
@@ -82,14 +85,14 @@ export function LeftSidebar() {
     <>
       <aside
         aria-label="Room Inventory and Catalog"
-        className="z-20 flex h-full w-72 shrink-0 flex-col border-r border-stone-200 bg-[#faf8f5]"
+        className="z-20 flex h-full w-80 shrink-0 flex-col border-r border-stone-200 bg-[#faf8f5]"
       >
         {/* Tab Switcher & Collapse Header */}
-        <div className="flex items-center justify-between gap-2 border-b border-stone-200 px-3 py-2">
+        <div className="flex items-center justify-between gap-1.5 border-b border-stone-200 px-2.5 py-2">
           <div
             role="tablist"
             aria-label="Left panel mode"
-            className="grid flex-1 grid-cols-3 rounded-lg bg-stone-200/70 p-0.5"
+            className="grid flex-1 grid-cols-4 rounded-lg bg-stone-200/70 p-0.5"
           >
             <button
               type="button"
@@ -146,6 +149,20 @@ export function LeftSidebar() {
                 </span>
               )}
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'optimize'}
+              onClick={() => setActiveTab('optimize')}
+              className={`inline-flex items-center justify-center gap-1 rounded-md px-1 py-1 text-[10.5px] font-medium transition-colors ${
+                activeTab === 'optimize'
+                  ? 'bg-white text-stone-900 shadow-2xs'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              <Sparkles className="h-3 w-3 shrink-0" />
+              <span>Optimize</span>
+            </button>
           </div>
 
           <button
@@ -162,6 +179,8 @@ export function LeftSidebar() {
           <CatalogPanel />
         ) : activeTab === 'analysis' ? (
           <SpatialAnalysisPanel />
+        ) : activeTab === 'optimize' ? (
+          <OptimizationPanel />
         ) : (
           <>
             {/* Live Camera-Aware Wall Cutaway Readout */}
@@ -321,8 +340,14 @@ export function LeftSidebar() {
                           <Icon className="h-3.5 w-3.5" />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-xs font-medium">
-                            {item.label}
+                          <span className="flex items-center gap-1 truncate text-xs font-medium">
+                            <span className="truncate">{item.label}</span>
+                            {optimizationLocks.includes(item.id) && (
+                              <Lock
+                                className="h-3 w-3 shrink-0 text-amber-700"
+                                aria-label="Locked for optimization"
+                              />
+                            )}
                           </span>
                           {catalog && (
                             <span className="block truncate text-[11px] text-stone-500 tabular-nums">

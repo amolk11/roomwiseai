@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { AlertCircle, AlertTriangle, Info, X } from 'lucide-react';
 import { LeftSidebar } from '../components/LeftSidebar';
 import { PresentationOverlay } from '../components/PresentationOverlay';
+import { PreviewBanner } from '../components/PreviewBanner';
 import { RightInspector } from '../components/RightInspector';
 import { TopToolbar } from '../components/TopToolbar';
 import { RoomCanvas } from '../scene/RoomCanvas';
@@ -128,6 +129,8 @@ export function StudioShell() {
           <AppErrorBoundary>
             <RoomCanvas />
           </AppErrorBoundary>
+
+          <PreviewBanner />
 
           {sceneError && (
             <div

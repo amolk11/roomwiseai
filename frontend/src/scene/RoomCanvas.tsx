@@ -2,7 +2,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { useProgress } from '@react-three/drei';
 import * as THREE from 'three';
-import { useStudioStore } from '../state/useStudioStore';
+import { selectDisplayedProject, useStudioStore } from '../state/useStudioStore';
 import { BedroomArchitecture } from './BedroomArchitecture';
 import { CameraController } from './CameraController';
 import { FurnitureItemMesh } from './FurnitureItemMesh';
@@ -46,7 +46,7 @@ function SceneLoadingOverlay() {
 }
 
 export function RoomCanvas() {
-  const furniture = useStudioStore((s) => s.project.furniture);
+  const furniture = useStudioStore((s) => selectDisplayedProject(s).furniture);
   const qualityProfile = useStudioStore((s) => s.qualityProfile);
   const selectItem = useStudioStore((s) => s.selectItem);
   const selectOpening = useStudioStore((s) => s.selectOpening);

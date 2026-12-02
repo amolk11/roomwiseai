@@ -8,7 +8,11 @@ import {
   Info,
   ShieldAlert,
 } from 'lucide-react';
-import { useStudioStore, type SpatialOverlayLayerKey } from '../state/useStudioStore';
+import {
+  selectDisplayedSpatialReport,
+  useStudioStore,
+  type SpatialOverlayLayerKey,
+} from '../state/useStudioStore';
 
 const LAYER_CONTROLS: { key: SpatialOverlayLayerKey; label: string; hint: string }[] = [
   { key: 'footprints', label: 'Collision Footprints', hint: 'Oriented furniture bounding boxes' },
@@ -22,7 +26,8 @@ const LAYER_CONTROLS: { key: SpatialOverlayLayerKey; label: string; hint: string
 ];
 
 export function SpatialAnalysisPanel() {
-  const report = useStudioStore((s) => s.spatialReport);
+  const report = useStudioStore(selectDisplayedSpatialReport);
+  const optimizationPreview = useStudioStore((s) => s.optimizationPreview);
   const analysisOverlaysActive = useStudioStore((s) => s.analysisOverlaysActive);
   const spatialLayers = useStudioStore((s) => s.spatialLayers);
   const selectedViolationId = useStudioStore((s) => s.selectedViolationId);
@@ -42,6 +47,11 @@ export function SpatialAnalysisPanel() {
             <span className="text-[10px] font-semibold tracking-wide text-stone-500 uppercase">
               Spatial Assessment
             </span>
+            {optimizationPreview && (
+              <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-semibold text-amber-900">
+                Option #{optimizationPreview.candidate.rank} Preview
+              </span>
+            )}
             <div className="mt-1 flex items-center gap-1.5">
               {report.physicallyFeasible ? (
                 <CheckCircle2 className="h-4 w-4 text-emerald-600" />
