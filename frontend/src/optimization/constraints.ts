@@ -60,6 +60,61 @@ export function getMovableRootFurniture(
 }
 
 /**
+ * Validates that a candidate transform dictionary is well-formed and safe:
+ * - No unknown furniture IDs.
+ * - No attempts to move locked, non-floor, or attached child items.
+ * - Every coordinate and rotation is finite, and floor Y elevation is preserved.
+ */
+export function validateCandidateTransformPayload(
+  project: ProjectDocument,
+  transforms: Record<string, TransformSnapshot>,
+  effectiveLockedIds: Set<string>,
+): { ok: boolean; error?: string } {
+  const byId = new Map<string, FurnitureInstance>();
+  for (const item of project.furniture) {
+    byId.set(item.id, item);
+  }
+
+  for (const [id, snap] of Object.entries(transforms)) {
+    const item = byId.get(id);
+    if (!item) {
+      return { ok: false, error: `Candidate references unknown furniture ID "${id}".` };
+    }
+    if (!snap || !Array.isArray(snap.position) || snap.position.length !== 3) {
+      return { ok: false, error: `Malformed transform position for "${item.label}".` };
+    }
+    if (!snap.position.every(Number.isFinite) || !Number.isFinite(snap.rotationY)) {
+      return { ok: false, error: `Candidate contains non-finite coordinates for "${item.label}".` };
+    }
+
+    const cat = getCatalogItem(item.catalogId);
+    const isMovableRoot =
+      cat?.placementType === 'floor' && !item.supportId && !effectiveLockedIds.has(id);
+
+    if (!isMovableRoot) {
+      const moved =
+        Math.abs(snap.position[0] - item.position[0]) > 1e-5 ||
+        Math.abs(snap.position[1] - item.position[1]) > 1e-5 ||
+        Math.abs(snap.position[2] - item.position[2]) > 1e-5 ||
+        Math.abs(snap.rotationY - item.rotationY) > 1e-5;
+      if (moved) {
+        return {
+          ok: false,
+          error: `Candidate attempts to modify locked or non-movable item "${item.label}".`,
+        };
+      }
+    } else if (Math.abs(snap.position[1] - item.position[1]) > 1e-4) {
+      return {
+        ok: false,
+        error: `Candidate alters vertical floor elevation for "${item.label}".`,
+      };
+    }
+  }
+
+  return { ok: true };
+}
+
+/**
  * Builds an immutable ProjectDocument snapshot from movable root transforms while rigidly
  * transforming attached `supportId` children and preserving locked & architectural items.
  */

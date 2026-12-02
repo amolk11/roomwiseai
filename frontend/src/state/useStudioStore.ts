@@ -244,6 +244,13 @@ let optRequestCounter = 1;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingSaveProject: ProjectDocument | null = null;
 
+function buildConfigSignature(
+  prefs: OptimizationPreferences,
+  locks: readonly string[],
+): string {
+  return `${JSON.stringify(prefs)}#${[...locks].sort().join(',')}`;
+}
+
 export const selectDisplayedProject = (state: StudioState): ProjectDocument =>
   state.optimizationPreview ? state.optimizationPreview.previewProject : state.project;
 
@@ -602,6 +609,7 @@ export const useStudioStore = create<StudioState>((set, get) => {
       const validLocks = state.optimizationLocks.filter((id) =>
         snapshot.furniture.some((f) => f.id === id),
       );
+      const requestSig = buildConfigSignature(state.optimizationPreferences, validLocks);
       const optConfig = {
         ...DEFAULT_OPTIMIZATION_CONFIG,
         budget: {
@@ -659,7 +667,8 @@ export const useStudioStore = create<StudioState>((set, get) => {
             const cur = get();
             if (cur.optimizationRequestId !== progress.requestId) return;
             const liveRev = buildSpatialRevisionKey(cur.project, DEFAULT_SPATIAL_CONFIG);
-            if (liveRev !== progress.baseRevisionKey) {
+            const liveSig = buildConfigSignature(cur.optimizationPreferences, cur.optimizationLocks);
+            if (liveRev !== progress.baseRevisionKey || liveSig !== requestSig) {
               optimizationWorkerClient.cancel(progress.requestId);
               return;
             }
@@ -669,7 +678,8 @@ export const useStudioStore = create<StudioState>((set, get) => {
             const cur = get();
             if (cur.optimizationRequestId !== result.requestId) return;
             const liveRev = buildSpatialRevisionKey(cur.project, DEFAULT_SPATIAL_CONFIG);
-            if (liveRev !== result.baseRevisionKey) return;
+            const liveSig = buildConfigSignature(cur.optimizationPreferences, cur.optimizationLocks);
+            if (liveRev !== result.baseRevisionKey || liveSig !== requestSig) return;
             set({
               optimizationRunning: false,
               optimizationResult: result,

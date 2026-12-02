@@ -3,6 +3,7 @@ import {
   applyTransformsToProject,
   expandEffectiveLockedIds,
   validateCandidateAuthoritative,
+  validateCandidateTransformPayload,
 } from '../optimization/constraints';
 import type { OptimizationCandidate } from '../optimization/types';
 import { buildSpatialRevisionKey } from '../spatial/analyzeRoom';
@@ -69,8 +70,21 @@ export class ApplyOptimizedLayoutCommand implements EditorCommand {
       };
     }
 
-    // 2. Verify locked items invariance & reconstruct proposed document with rigid supportId children
+    // 2. Validate transform payload integrity (reject unknown IDs, locked/non-floor tampering, NaN/Inf, Y elevation change)
     const effectiveLocks = expandEffectiveLockedIds(project, this.lockedFurnitureIds);
+    const payloadCheck = validateCandidateTransformPayload(
+      project,
+      this.candidate.transforms,
+      effectiveLocks,
+    );
+    if (!payloadCheck.ok) {
+      return {
+        ok: false,
+        error: payloadCheck.error ?? 'Candidate transforms failed payload integrity checks.',
+        nextProject: project,
+      };
+    }
+
     const nextProject = applyTransformsToProject(
       project,
       this.candidate.transforms,

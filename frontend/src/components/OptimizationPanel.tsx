@@ -433,7 +433,7 @@ export function OptimizationPanel() {
                           : 'text-amber-700'
                       }
                     >
-                      ({deltaStr(cand.deltasFromBaseline.utilityDelta)})
+                      ({deltaStr(cand.deltasFromBaseline.utilityDelta * 100, false)} pp)
                     </span>
                   </span>
                 </div>
