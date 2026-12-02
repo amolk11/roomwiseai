@@ -14,8 +14,8 @@
 | TypeScript Strict Check | `npm run typecheck` | Passed | `tsc --noEmit -p tsconfig.app.json` (`0` errors) |
 | ESLint | `npm run lint` | Passed | `eslint .` (`0` errors, `0` warnings) |
 | Unit & Component Tests | `npm run test` | Passed (`87/87`) | `19` files including `optimizationUtility.test.ts` (4), `optimizationConstraintsAndSearch.test.ts` (4), `optimizationCommandsAndWorker.test.ts` (2), `StudioShell.test.tsx` (10), and all `15` `v0.1.0`–`v0.4.0` suites |
-| Production Build | `npm run build` | Passed | `tsc -b && vite build` (`824 ms`), including bundled module worker `layoutOptimizer.worker` (`186.41 kB`) |
-| Playwright E2E & Visual (Local) | `npx playwright test --reporter=list` | Passed (`7/7`) | `layout-optimization.spec.ts` (1/1, `22` captures in `evidence/v0.5.0/`), `spatial-intelligence.spec.ts` (1/1), `room-architecture.spec.ts` (1/1), `interior-editor.spec.ts` (2/2), `visual-foundation.spec.ts` (2/2) — `18.7 m` total under headless SwiftShader |
+| Production Build | `npm run build` | Passed | `tsc -b && vite build` (`992 ms`), including bundled module worker `layoutOptimizer.worker` (`186.41 kB`) |
+| Playwright E2E & Visual (Local) | `npx playwright test --reporter=list` | Passed (`7/7`) | `layout-optimization.spec.ts` (1/1, `22` captures in `evidence/v0.5.0/`), `spatial-intelligence.spec.ts` (1/1), `room-architecture.spec.ts` (1/1), `interior-editor.spec.ts` (2/2), `visual-foundation.spec.ts` (2/2) — `19.3 m` total under headless SwiftShader |
 
 > **CI Scope Distinction**: Remote GitHub Actions CI (`.github/workflows/ci.yml`) runs `npm ci`, `npm run typecheck`, `npm run lint`, `npm run test`, and `npm run build` on `ubuntu-latest` (Node 22); Playwright visual E2E and D3D11 Hardware Chrome Web Worker profiling ran locally against the production preview build.
 
@@ -40,14 +40,14 @@ Measured in `deterministic-budget` mode using Vite SSR module execution (`Node.j
 
 ---
 
-## 3. Hardware Chrome Web Worker & Memory Audit (`D3D11 ANGLE`)
+## 3. Hardware Chrome Web Worker, Frame-Time & Cancellation Audit (`D3D11 ANGLE`)
 
 Measured in installed **Google Chrome** (`1920 × 1080`, `Balanced` profile) running interactive `1,200`-evaluation Web Worker optimization (`layoutOptimizer.worker`):
 
-- **Interactive Worker Run**: `943 ms` total wall time (UI interactive & non-blocking)
-- **Viewport Responsiveness**: **`120 FPS`** maintained (`0` main-thread blocking stalls)
-- **Cancellation End-to-End UI Latency**: `142 ms` (including React DOM re-render)
-- **CDP `HeapProfiler.collectGarbage` Live Heap**: `33.2 MB` before optimization -> `34.2 MB` post-GC after worker run + cancellation
+- **Interactive Worker Run**: `909 ms` total wall time
+- **Main-Thread Frame-Time Distribution (`86` `requestAnimationFrame` samples during search)**: Median `10.0 ms`, p95 `19.2 ms`, Max `29.0 ms` (`5/86` frames `> 16.7 ms`, `87 FPS` instantaneous)
+- **End-to-End Cancellation Latency (`8` repeated trials with synchronous `worker.terminate()`)**: Median **`0.4 ms`**, p95 **`0.5 ms`**, Max **`0.5 ms`**
+- **CDP `HeapProfiler.collectGarbage` Live Heap**: `33.2 MB` before optimization -> `34.9 MB` post-GC after `8×` worker start/terminate cycles (bounded resource behavior across tested cycles)
 
 ---
 

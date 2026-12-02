@@ -79,3 +79,12 @@ Always distinguish between:
 - **Safety**: Never force-push, rewrite shared history, or run destructive resets.
 - **Release Gate**: Before requesting acceptance for a release, complete linting, typecheck, tests, production build, real browser verification across target resolutions, screenshot evidence in `evidence/vX.Y.Z/`, and documentation updates (`CHANGELOG.md`, `ROADMAP.md`, `docs/releases/vX.Y.Z.md`).
 - **Never merge to `main`, create a version tag, or begin the next release until the project owner explicitly accepts the current release.**
+
+---
+
+## 8. Execution & Verification Efficiency
+
+- Prefer task-completion notifications (`TimerCondition` / background completion wakeups) and synchronous execution for short commands over idle fixed-duration polling.
+- Continue independent documentation, analysis, or preparation work while long-running tests execute.
+- Inspect actual process logs/progress before extending waits, detect genuinely stalled processes early, and never restart healthy running test suites unnecessarily.
+- Use bounded timeouts and preserve complete test/E2E coverage without cutting corners.
