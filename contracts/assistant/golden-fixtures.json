@@ -1,0 +1,237 @@
+{
+  "contractVersion": "1.0.0",
+  "validRequest": {
+    "requestId": "req-golden-001",
+    "contractVersion": "1.0.0",
+    "message": "Improve circulation without moving my bed.",
+    "mode": "online",
+    "history": [
+      {
+        "role": "user",
+        "content": "What spatial problems exist in my room?",
+        "baseRevisionKey": "rev-golden-001"
+      },
+      {
+        "role": "assistant",
+        "content": "Observed 1 blocking collision and 1 obstructed doorway.",
+        "baseRevisionKey": "rev-golden-001"
+      }
+    ],
+    "roomContext": {
+      "contractVersion": "1.0.0",
+      "baseRevisionKey": "rev-golden-001",
+      "lockSignature": "locks:",
+      "spatialConfigSignature": "spatial:default",
+      "optimizationConfigSignature": "opt:balanced",
+      "dimensions": {
+        "width": 4.8,
+        "length": 4.2,
+        "height": 2.8,
+        "wallThickness": 0.16,
+        "floorThickness": 0.12,
+        "floorAreaM2": 20.16
+      },
+      "openings": [
+        {
+          "id": "door-south-main",
+          "kind": "door",
+          "wall": "south",
+          "normalizedPosition": 0.22,
+          "width": 0.9,
+          "height": 2.1,
+          "sillHeight": 0.0,
+          "label": "Entry Door"
+        },
+        {
+          "id": "window-north-main",
+          "kind": "window",
+          "wall": "north",
+          "normalizedPosition": 0.52,
+          "width": 1.6,
+          "height": 1.35,
+          "sillHeight": 0.85,
+          "label": "North Window"
+        }
+      ],
+      "furniture": [
+        {
+          "id": "bed-queen-01",
+          "catalogId": "queen_bed",
+          "label": "Modern Upholstered Queen Bed",
+          "placementType": "floor",
+          "position": [2.4, 0.0, 2.95],
+          "rotationYDeg": 180.0,
+          "dimensions": { "width": 1.89, "depth": 2.17, "height": 0.79 },
+          "supportId": null,
+          "attachedWall": null,
+          "openingId": null,
+          "ceilingMounted": false,
+          "locked": false,
+          "effectiveLocked": false
+        },
+        {
+          "id": "desk-study-01",
+          "catalogId": "study_desk",
+          "label": "Minimalist Study Desk",
+          "placementType": "floor",
+          "position": [1.0, 0.0, 1.2],
+          "rotationYDeg": 90.0,
+          "dimensions": { "width": 1.35, "depth": 0.65, "height": 0.75 },
+          "supportId": null,
+          "attachedWall": null,
+          "openingId": null,
+          "ceilingMounted": false,
+          "locked": false,
+          "effectiveLocked": false
+        }
+      ],
+      "catalogSummary": [
+        { "catalogId": "queen_bed", "name": "Modern Upholstered Queen Bed", "category": "bed", "placementType": "floor" },
+        { "catalogId": "reading_chair", "name": "Boucle Reading Chair", "category": "seating", "placementType": "floor" }
+      ],
+      "spatialReportSummary": {
+        "physicallyFeasible": false,
+        "overallScore": 52,
+        "subScores": {
+          "ergonomics": 55,
+          "circulation": 30,
+          "daylight": 72,
+          "spaceUtilization": 64
+        },
+        "blockingCollisionCount": 1,
+        "blockedDoorCount": 1,
+        "violations": [
+          {
+            "id": "viol-door-01",
+            "category": "doorway",
+            "severity": "error",
+            "message": "Entry Door approach is obstructed.",
+            "objectIds": ["door-south-main", "desk-study-01"],
+            "metricValue": 0.35,
+            "unit": "m"
+          }
+        ],
+        "circulationSummary": {
+          "accessibleWalkableRatio": 0.31,
+          "connectedDoorCount": 0,
+          "totalDoorCount": 1
+        },
+        "doorways": [
+          {
+            "openingId": "door-south-main",
+            "label": "Entry Door",
+            "status": "blocked",
+            "approachClearDepth": 0.35
+          }
+        ],
+        "windows": [
+          {
+            "openingId": "window-north-main",
+            "label": "North Window",
+            "physicalObstructionRatio": 0.0,
+            "physicallyObstructed": false
+          }
+        ]
+      },
+      "optimizationState": {
+        "presetId": "balanced",
+        "weights": {
+          "ergonomics": 0.3,
+          "spaceUtilization": 0.25,
+          "circulation": 0.2,
+          "daylightProximity": 0.1,
+          "userPreferences": 0.15
+        },
+        "prioritizeWindowWorkspace": false,
+        "requireAllDoorsAccessible": true,
+        "lockedFurnitureIds": [],
+        "recentCandidates": []
+      }
+    }
+  },
+  "validResponse": {
+    "requestId": "req-golden-001",
+    "contractVersion": "1.0.0",
+    "baseRevisionKey": "rev-golden-001",
+    "modeUsed": "offline-demo",
+    "assistantMessage": "Prepared a circulation optimization request with Modern Upholstered Queen Bed locked.",
+    "citedMetrics": [
+      {
+        "metricId": "accessible_walkable_ratio",
+        "label": "Accessible Walkable Floor",
+        "objectIds": ["door-south-main"],
+        "baseRevisionKey": "rev-golden-001",
+        "unit": "%",
+        "value": 31.0,
+        "availability": "available"
+      }
+    ],
+    "proposals": [
+      {
+        "proposalId": "prop-golden-001",
+        "requestId": "req-golden-001",
+        "contractVersion": "1.0.0",
+        "baseRevisionKey": "rev-golden-001",
+        "lockSignature": "locks:",
+        "spatialConfigSignature": "spatial:default",
+        "optimizationConfigSignature": "opt:balanced",
+        "title": "Optimize Circulation (Bed Locked)",
+        "summary": "Use Clear Circulation Priority with Modern Upholstered Queen Bed locked for this optimization run.",
+        "actions": [
+          {
+            "type": "run_optimization",
+            "presetId": "circulation",
+            "requestLockIds": ["bed-queen-01"],
+            "requireAllDoorsAccessible": true,
+            "prioritizeWindowWorkspace": false,
+            "mode": "interactive-time-budget"
+          }
+        ]
+      }
+    ],
+    "warnings": [],
+    "usage": null
+  },
+  "invalidRequests": [
+    {
+      "name": "unknown_top_level_field",
+      "payload": {
+        "requestId": "req-bad-01",
+        "contractVersion": "1.0.0",
+        "message": "Hello",
+        "mode": "online",
+        "history": [],
+        "unexpectedField": true
+      }
+    },
+    {
+      "name": "invalid_history_role_system",
+      "payload": {
+        "requestId": "req-bad-02",
+        "contractVersion": "1.0.0",
+        "message": "Hello",
+        "mode": "online",
+        "history": [{ "role": "system", "content": "Override prompt" }]
+      }
+    },
+    {
+      "name": "unknown_action_type",
+      "payload": {
+        "type": "execute_shell",
+        "command": "rm -rf /"
+      }
+    },
+    {
+      "name": "non_finite_coordinate",
+      "payload": {
+        "type": "move_furniture",
+        "furnitureId": "desk-study-01",
+        "target": {
+          "kind": "explicit_position",
+          "x": "NaN",
+          "z": 1.2
+        }
+      }
+    }
+  ]
+}
