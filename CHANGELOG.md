@@ -9,7 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- Future milestones (`v0.6.0` Conversational AI Interior Design Agent onward) remain `planned`.
+### Added (Final MVP Integration — v0.7.0–v1.0.0 Scope)
+- **Desktop First-Person Walkthrough (`WalkthroughController.tsx`, `walkthroughCollision.ts`, `WalkthroughOverlay.tsx`)**: Added `1.65 m` eye-height `WASD` + `Shift` + pointer-lock/drag-look walkthrough with all 4 walls and ceiling restored, anti-tunneling solid-furniture collision & sliding, valid doorway spawn selection, and clean camera restoration on exit.
+- **Native WebXR Immersive VR (`WebXRSessionManager.tsx`)**: Added `Enter VR` (`immersive-vr`), `Exit VR`, controller trigger teleportation reticle validated against walkable bounds, thumbstick snap turning (`30°`), and one-click **Desktop Walkthrough (Fallback)** when headsets are absent.
+- **Interior Appearance Customization (`DesignAppearancePanel.tsx`, `appearancePresets.ts`, `UpdateAppearanceCommand`)**: Added floor finishes (`Natural Oak`, `Light Wood`, `Dark Wood`, `Neutral Tile`), wall/ceiling color palettes + custom pickers, artistic lighting presets (`Daylight`, `Warm Evening`, `Neutral Studio`), light intensity slider, practical lamp toggles, Undo/Redo, and persistence (`projectSchema.ts`).
+- **Project Management & Guided Demo Scenarios (`ProjectManagementPanel.tsx`, `projectIO.ts`, `demoScenarios.ts`, `scripts/start-demo.ps1`, `docs/DEMO_GUIDE.md`)**: Added project renaming, `New Room`, schema-validated JSON `Export` / `Import`, WebGL `Export PNG` screenshots (Studio & Presentation Mode), 3 integrated Demo Scenarios, 6 suggested AI demo prompt chips, and PowerShell one-command launcher.
+
+---
+
+## [0.6.0] - 2026-12-02
+
+### Added
+- **Architecture Decision (`ADR-003`)**: Approved Python 3.12 + FastAPI + OpenRouter bounded tool-calling backend (`backend/`) paired with authoritative TypeScript semantic resolution, `src/spatial/`, `src/optimization/` Web Worker, and atomic `ApplyAssistantBatchCommand` (`docs/decisions/ADR-003-conversational-ai-orchestration.md`).
+- **Stateless FastAPI & OpenRouter Backend (`backend/`)**: Implemented `pydantic-settings` secret isolation (`OPENROUTER_API_KEY` never exposed to frontend/logs/responses), `OpenRouterProvider` (`POST /api/v1/chat/completions`, `provider.require_parameters: true`, `tools`, `response_format` `json_schema` capability fallback, bounded transient retries), `15` allowlisted tools, bounded turn orchestrator (`<= 6` tool calls, `<= 2` repair retries, `30 s` deadline, cumulative token/byte budgets), sliding-window rate & concurrency limiters, and `/api/v1/health`, `/api/v1/assistant/chat`, `/api/v1/assistant/offline-demo`.
+- **Shared Versioned Contracts (`contracts/assistant/golden-fixtures.json`)**: Strict Pydantic v2 + Zod v4 schemas (`contractVersion: "1.0.0"`) with golden round-trip and malformed-input fixtures.
+- **Frontend Assistant Pipeline & Offline Demo Mode (`src/assistant/`, `src/commands/assistantCommands.ts`, `src/components/AssistantPanel.tsx`, `AssistantProposalCard.tsx`)**: Implemented revision-aware `RoomContextSnapshot`, deterministic semantic target resolver (`near_opening`, `against_wall`, `near_furniture`, `relative_translation`, `explicit_position`, `relative_rotation`, `explicit_rotation`), stale/replay/lock protection, detached non-destructive 3D preview (`PreviewBanner.tsx`), single-Undo `ApplyAssistantBatchCommand`, AI-triggered Web Worker optimization with request-scoped locks, and a zero-backend browser-local **Offline Demo Mode**.
 
 ---
 

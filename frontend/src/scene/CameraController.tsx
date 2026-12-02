@@ -25,6 +25,7 @@ export function CameraController() {
 
   const dimensions = useStudioStore((s) => s.project.dimensions);
   const viewMode = useStudioStore((s) => s.viewMode);
+  const vrSessionActive = useStudioStore((s) => s.vrSessionActive);
   const ceilingOverride = useStudioStore((s) => s.ceilingOverride);
   const isTransforming = useStudioStore((s) => s.isTransforming);
   const cameraAction = useStudioStore((s) => s.cameraAction);
@@ -53,6 +54,10 @@ export function CameraController() {
 
   useEffect(() => {
     const state = useStudioStore.getState();
+    if (state.viewMode === 'walkthrough' || state.vrSessionActive) {
+      transitionRef.current.active = false;
+      return;
+    }
     const dims = state.project.dimensions;
     const furnitureList = state.project.furniture;
     const openingList = state.project.openings;
@@ -186,7 +191,12 @@ export function CameraController() {
     const dt = Math.min(delta, 0.1);
     const tr = transitionRef.current;
 
-    if (tr.active && controlsRef.current) {
+    if (
+      tr.active &&
+      controlsRef.current &&
+      useStudioStore.getState().viewMode !== 'walkthrough' &&
+      !useStudioStore.getState().vrSessionActive
+    ) {
       if (tr.snap) {
         cam.position.copy(tr.targetPos);
         if (cam instanceof THREE.OrthographicCamera && tr.targetOrthoZoom) {
@@ -251,6 +261,7 @@ export function CameraController() {
     }
   });
 
+  const isWalkthroughOrVr = viewMode === 'walkthrough' || vrSessionActive;
   const isTopDown = viewMode === 'top-down';
   const defaultPose = computeCameraPresetPose(dimensions, 'dollhouse');
   const maxSpan = Math.max(dimensions.width, dimensions.length);
@@ -266,14 +277,14 @@ export function CameraController() {
     return () => {
       ctrl.removeEventListener('start', cancelTransition);
     };
-  }, [isTopDown]);
+  }, [isTopDown, isWalkthroughOrVr]);
 
   return (
     <>
       <PerspectiveCamera
         makeDefault={!isTopDown}
-        fov={42}
-        near={0.1}
+        fov={isWalkthroughOrVr ? 62 : 42}
+        near={isWalkthroughOrVr ? 0.05 : 0.1}
         far={120}
         position={defaultPose.position}
       />
@@ -284,30 +295,32 @@ export function CameraController() {
         zoom={115}
         position={[dimensions.width * 0.5, Math.max(9, maxSpan * 1.85), dimensions.length * 0.5 - 0.001]}
       />
-      <OrbitControls
-        ref={controlsRef}
-        key={isTopDown ? 'ortho-controls' : 'persp-controls'}
-        makeDefault
-        enabled={!isTransforming}
-        enableDamping
-        dampingFactor={0.08}
-        enableRotate={!isTopDown}
-        enablePan
-        enableZoom
-        minDistance={isTopDown ? undefined : 1.35}
-        maxDistance={isTopDown ? undefined : maxCamDist}
-        minZoom={isTopDown ? 22 : undefined}
-        maxZoom={isTopDown ? 260 : undefined}
-        minPolarAngle={isTopDown ? 0 : 0.14}
-        maxPolarAngle={
-          isTopDown
-            ? 0
-            : viewMode === 'room'
-              ? Math.PI * 0.53
-              : Math.PI * 0.465
-        }
-        target={defaultPose.target}
-      />
+      {!isWalkthroughOrVr && (
+        <OrbitControls
+          ref={controlsRef}
+          key={isTopDown ? 'ortho-controls' : 'persp-controls'}
+          makeDefault
+          enabled={!isTransforming}
+          enableDamping
+          dampingFactor={0.08}
+          enableRotate={!isTopDown}
+          enablePan
+          enableZoom
+          minDistance={isTopDown ? undefined : 1.35}
+          maxDistance={isTopDown ? undefined : maxCamDist}
+          minZoom={isTopDown ? 22 : undefined}
+          maxZoom={isTopDown ? 260 : undefined}
+          minPolarAngle={isTopDown ? 0 : 0.14}
+          maxPolarAngle={
+            isTopDown
+              ? 0
+              : viewMode === 'room'
+                ? Math.PI * 0.53
+                : Math.PI * 0.465
+          }
+          target={defaultPose.target}
+        />
+      )}
     </>
   );
 }

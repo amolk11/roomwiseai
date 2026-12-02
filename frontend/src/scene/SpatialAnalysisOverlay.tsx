@@ -157,6 +157,8 @@ export function SpatialAnalysisOverlay() {
   const dragPreviewSpatial = useStudioStore((s) => s.dragPreviewSpatial);
   const isTransforming = useStudioStore((s) => s.isTransforming);
   const isPresentationMode = useStudioStore((s) => s.isPresentationMode);
+  const viewMode = useStudioStore((s) => s.viewMode);
+  const vrSessionActive = useStudioStore((s) => s.vrSessionActive);
 
   const collidingItemIds = useMemo(() => {
     const ids = new Set<string>();
@@ -174,7 +176,7 @@ export function SpatialAnalysisOverlay() {
     [spatialReport.violations, selectedViolationId],
   );
 
-  if (isPresentationMode) {
+  if (isPresentationMode || viewMode === 'walkthrough' || vrSessionActive) {
     return null;
   }
 

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { Box, Eye, Layers, Minimize2, RotateCcw, Scan } from 'lucide-react';
+import { Box, Camera, Eye, Footprints, Layers, Minimize2, RotateCcw, Scan } from 'lucide-react';
+import { captureViewportScreenshot } from '../services/projectIO';
 import { useStudioStore } from '../state/useStudioStore';
 import type { ViewMode } from '../types/room';
 
@@ -7,6 +8,7 @@ const PRESETS: { id: ViewMode; label: string; icon: typeof Box }[] = [
   { id: 'dollhouse', label: 'Dollhouse', icon: Box },
   { id: 'top-down', label: 'Top-Down', icon: Layers },
   { id: 'room', label: 'Room View', icon: Eye },
+  { id: 'walkthrough', label: 'Walkthrough', icon: Footprints },
 ];
 
 export function PresentationOverlay() {
@@ -105,6 +107,16 @@ export function PresentationOverlay() {
         </button>
 
         <span className="h-4 w-px bg-stone-200" />
+
+        <button
+          type="button"
+          onClick={() => captureViewportScreenshot(projectName)}
+          className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100"
+          title="Export PNG Screenshot"
+        >
+          <Camera className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Screenshot</span>
+        </button>
 
         <button
           type="button"

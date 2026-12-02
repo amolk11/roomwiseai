@@ -10,6 +10,8 @@ import { LightingRig } from './LightingRig';
 import { QUALITY_PROFILES } from './qualityConfig';
 import { RoomDimensionsOverlay } from './RoomDimensionsOverlay';
 import { SpatialAnalysisOverlay } from './SpatialAnalysisOverlay';
+import { WalkthroughController } from './WalkthroughController';
+import { WebXRSessionManager } from '../xr/WebXRSessionManager';
 
 function SceneLoadingOverlay() {
   const { active, progress, errors } = useProgress();
@@ -57,6 +59,7 @@ export function RoomCanvas() {
 
   const handleCreated = useCallback(
     ({ gl }: { gl: THREE.WebGLRenderer }) => {
+      gl.xr.enabled = true;
       const dom = gl.domElement;
       const onLost = (e: Event) => {
         e.preventDefault();
@@ -118,6 +121,8 @@ export function RoomCanvas() {
         <fog attach="fog" args={['#eae5dc', 28, 72]} />
 
         <CameraController />
+        <WalkthroughController />
+        <WebXRSessionManager />
 
         <Suspense fallback={null}>
           <LightingRig />

@@ -55,6 +55,10 @@ export function computeWallVisibility(
   viewMode: ViewMode,
   ceilingOverride: boolean | null = null,
 ): WallVisibilityState {
+  if (viewMode === 'walkthrough') {
+    return { west: true, east: true, south: true, north: true, ceiling: true };
+  }
+
   const defaultCeiling = viewMode === 'room';
   const ceiling = ceilingOverride !== null ? ceilingOverride : defaultCeiling;
 

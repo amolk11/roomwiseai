@@ -2,12 +2,16 @@ import { useEffect, useMemo } from 'react';
 import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 import {
+  FLOOR_FINISH_OPTIONS,
+  resolveRoomAppearance,
+} from '../domain/appearancePresets';
+import {
   decomposeWallWithOpenings,
   getBaseboardSegments,
   getExteriorCornerColumns,
 } from '../geometry/roomCutaway';
 import { WALL_SIDES, getWallFrame } from '../geometry/wallFrame';
-import { useStudioStore } from '../state/useStudioStore';
+import { selectDisplayedProject, useStudioStore } from '../state/useStudioStore';
 import type { RoomDimensions, RoomOpening, WallSide } from '../types/room';
 import { OpeningAssembly } from './OpeningAssembly';
 import { QUALITY_PROFILES } from './qualityConfig';
@@ -209,9 +213,32 @@ function WallAssembly({
   );
 }
 
+function createNeutralTileTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.fillStyle = '#ddd9d1';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = '#c4bfb6';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(0, 0, 128, 128);
+  ctx.strokeRect(128, 0, 128, 128);
+  ctx.strokeRect(0, 128, 128, 128);
+  ctx.strokeRect(128, 128, 128, 128);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export function BedroomArchitecture() {
-  const dimensions = useStudioStore((s) => s.project.dimensions);
-  const openings = useStudioStore((s) => s.project.openings);
+  const displayedProject = useStudioStore(selectDisplayedProject);
+  const { dimensions, openings } = displayedProject;
+  const appearance = resolveRoomAppearance(displayedProject.appearance);
   const wallVisibility = useStudioStore((s) => s.wallVisibility);
   const viewMode = useStudioStore((s) => s.viewMode);
   const qualityProfile = useStudioStore((s) => s.qualityProfile);
@@ -232,6 +259,13 @@ export function BedroomArchitecture() {
     roughnessMap: '/assets/textures/white_plaster_02/Rough.jpg',
   });
 
+  const tileTexture = useMemo(() => createNeutralTileTexture(), []);
+  useEffect(() => {
+    return () => {
+      tileTexture?.dispose();
+    };
+  }, [tileTexture]);
+
   useEffect(() => {
     // Poly Haven plank_flooring_02 real-world physical tile is 1.98m x 1.98m
     const rx = width / 1.98;
@@ -240,23 +274,31 @@ export function BedroomArchitecture() {
     configureRepeatTexture(floorMaps.normalMap, rx, ry, false, anisotropy);
     configureRepeatTexture(floorMaps.roughnessMap, rx, ry, false, anisotropy);
 
+    if (tileTexture) {
+      configureRepeatTexture(tileTexture, width / 1.2, length / 1.2, true, anisotropy);
+    }
+
     configureRepeatTexture(wallMaps.normalMap, 1, 1, false, anisotropy);
     configureRepeatTexture(wallMaps.roughnessMap, 1, 1, false, anisotropy);
-  }, [floorMaps, wallMaps, width, length, anisotropy]);
+  }, [floorMaps, tileTexture, wallMaps, width, length, anisotropy]);
+
+  const floorOpt =
+    FLOOR_FINISH_OPTIONS.find((opt) => opt.id === appearance.floorFinish) ??
+    FLOOR_FINISH_OPTIONS[0]!;
 
   const floorMaterial = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        map: floorMaps.map,
-        normalMap: floorMaps.normalMap,
+        map: floorOpt.usePlankTexture ? floorMaps.map : (tileTexture ?? floorMaps.map),
+        normalMap: floorOpt.usePlankTexture ? floorMaps.normalMap : null,
         normalScale: new THREE.Vector2(0.45, 0.45),
-        roughnessMap: floorMaps.roughnessMap,
-        roughness: 0.84,
+        roughnessMap: floorOpt.usePlankTexture ? floorMaps.roughnessMap : null,
+        roughness: floorOpt.roughness,
         metalness: 0.0,
-        color: new THREE.Color('#e6d7c3'),
+        color: new THREE.Color(floorOpt.tintColor),
         envMapIntensity: 0.35,
       }),
-    [floorMaps],
+    [floorMaps, tileTexture, floorOpt],
   );
 
   const wallMaterial = useMemo(
@@ -267,10 +309,10 @@ export function BedroomArchitecture() {
         roughnessMap: wallMaps.roughnessMap,
         roughness: 0.94,
         metalness: 0.0,
-        color: new THREE.Color('#f5f2eb'),
+        color: new THREE.Color(appearance.wallColor),
         envMapIntensity: 0.22,
       }),
-    [wallMaps],
+    [wallMaps, appearance.wallColor],
   );
 
   const cutEdgeMaterial = useMemo(
@@ -306,11 +348,11 @@ export function BedroomArchitecture() {
   const ceilingMaterial = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: new THREE.Color('#f6f3ee'),
+        color: new THREE.Color(appearance.ceilingColor),
         roughness: 0.95,
         metalness: 0.0,
       }),
-    [],
+    [appearance.ceilingColor],
   );
 
   const cornerMaterials = useMemo(

@@ -5,6 +5,7 @@ import { PresentationOverlay } from '../components/PresentationOverlay';
 import { PreviewBanner } from '../components/PreviewBanner';
 import { RightInspector } from '../components/RightInspector';
 import { TopToolbar } from '../components/TopToolbar';
+import { WalkthroughOverlay } from '../components/WalkthroughOverlay';
 import { RoomCanvas } from '../scene/RoomCanvas';
 import { useStudioStore } from '../state/useStudioStore';
 import { probeWebXRCapability } from '../xr/webxrSmokeCheck';
@@ -104,7 +105,7 @@ export function StudioShell() {
         return;
       }
 
-      if (!mod && !e.altKey && !store.isPresentationMode) {
+      if (!mod && !e.altKey && !store.isPresentationMode && store.viewMode !== 'walkthrough') {
         if (key === 'q') store.setEditMode('select');
         else if (key === 'w') store.setEditMode('move');
         else if (key === 'e') store.setEditMode('rotate');
@@ -173,7 +174,7 @@ export function StudioShell() {
             </div>
           )}
 
-          {!isPresentationMode && (
+          {!isPresentationMode && viewMode !== 'walkthrough' && (
             <div className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-full border border-stone-200/80 bg-white/85 px-3 py-1 text-[11px] font-medium text-stone-600 shadow-xs backdrop-blur-xs">
               {viewMode === 'top-down'
                 ? 'Orthographic Floor Plan · Drag to pan · Scroll to zoom'
@@ -190,6 +191,7 @@ export function StudioShell() {
       </div>
 
       <PresentationOverlay />
+      <WalkthroughOverlay />
     </div>
   );
 }

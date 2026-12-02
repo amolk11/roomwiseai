@@ -5,6 +5,7 @@ import {
   Archive,
   Armchair,
   BedDouble,
+  Bot,
   ChevronLeft,
   ChevronRight,
   DoorOpen,
@@ -22,6 +23,7 @@ import { getCatalogItem } from '../catalog/furnitureCatalog';
 import { getWallLabel, getWallShortLabel } from '../geometry/wallFrame';
 import { useStudioStore } from '../state/useStudioStore';
 import type { FurnitureCategory, RoomOpening, WallOrientation, WallSide } from '../types/room';
+import { AssistantPanel } from './AssistantPanel';
 import { CatalogPanel } from './CatalogPanel';
 import { ConfirmOpeningDeleteDialog } from './ConfirmOpeningDeleteDialog';
 import { OptimizationPanel } from './OptimizationPanel';
@@ -85,14 +87,14 @@ export function LeftSidebar() {
     <>
       <aside
         aria-label="Room Inventory and Catalog"
-        className="z-20 flex h-full w-80 shrink-0 flex-col border-r border-stone-200 bg-[#faf8f5]"
+        className="z-20 flex h-full w-[384px] shrink-0 flex-col border-r border-stone-200 bg-[#faf8f5]"
       >
         {/* Tab Switcher & Collapse Header */}
         <div className="flex items-center justify-between gap-1.5 border-b border-stone-200 px-2.5 py-2">
           <div
             role="tablist"
             aria-label="Left panel mode"
-            className="grid flex-1 grid-cols-4 rounded-lg bg-stone-200/70 p-0.5"
+            className="grid flex-1 grid-cols-5 rounded-lg bg-stone-200/70 p-0.5"
           >
             <button
               type="button"
@@ -163,6 +165,20 @@ export function LeftSidebar() {
               <Sparkles className="h-3 w-3 shrink-0" />
               <span>Optimize</span>
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'assistant'}
+              onClick={() => setActiveTab('assistant')}
+              className={`inline-flex items-center justify-center gap-0.5 rounded-md px-1 py-1 text-[10px] font-medium transition-colors ${
+                activeTab === 'assistant'
+                  ? 'bg-white text-stone-900 shadow-2xs'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              <Bot className="h-3 w-3 shrink-0" />
+              <span>AI</span>
+            </button>
           </div>
 
           <button
@@ -181,6 +197,8 @@ export function LeftSidebar() {
           <SpatialAnalysisPanel />
         ) : activeTab === 'optimize' ? (
           <OptimizationPanel />
+        ) : activeTab === 'assistant' ? (
+          <AssistantPanel />
         ) : (
           <>
             {/* Live Camera-Aware Wall Cutaway Readout */}

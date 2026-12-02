@@ -1,75 +1,62 @@
 # RoomWise AI
 
-**RoomWise AI** is a browser-native, AI-powered 3D interior design, spatial optimization, and WebXR virtual reality studio developed as a B.Tech Robotics and Artificial Intelligence academic engineering project.
+**RoomWise AI** is a browser-native, AI-powered 3D interior design, spatial optimization, and immersive WebXR studio developed as a B.Tech Robotics and Artificial Intelligence academic engineering project.
 
-> **Current Status**: **`v0.5.0` Intelligent Layout Optimization and Multi-Objective Design Engine** (`accepted` baseline on `main`). Next milestone: **`v0.6.0` Conversational AI Interior Design Agent** (`planned`). See [`ROADMAP.md`](./ROADMAP.md) for upcoming milestones.
+> **Current Status**: **RoomWise AI MVP (`v0.7.0`–`v1.0.0` feature-complete on `release/v0.6.0`)**. See [`docs/DEMO_GUIDE.md`](./docs/DEMO_GUIDE.md), [`ROADMAP.md`](./ROADMAP.md), and [`CHANGELOG.md`](./CHANGELOG.md).
 
 ---
 
-## Implemented Through v0.5.0
+## Implemented MVP Features
 
-- **Intelligent Layout Optimization (`v0.5.0`)**: Client-side Web Worker optimizer (`ADR-002`) running a 7-stage evaluation pipeline (multi-start greedy seeding + seeded simulated annealing + catalog-aware RMSD diversity archive) maximizing $U = 0.30E + 0.25S + 0.20C + 0.10L + 0.15P$ while strictly enforcing `v0.4.0` SAT collisions, doorway access, and session furniture locks; includes 5 presets, custom weights, `0.4 ms` synchronous worker cancellation, non-destructive `Previewing Option #k` mode, and atomic single-Undo `ApplyOptimizedLayoutCommand`.
-
-- **Spatial Intelligence, Collisions & Ergonomics (`v0.4.0`)**: Pure TypeScript 2D OBB + Y-interval SAT engine, explicit interaction policy matrix (floor rugs, surface tops, verified desk kneehole nesting, soft curtain hem grace, `>= 0.03 m` ceiling pendant headroom), directional furniture access & multi-wall door/window obstruction checks, AABB-windowed `0.10 m` TypedArray occupancy grid + `0.22 m` body-radius 4-connected orthogonal BFS reachability (`0.58–3.69 ms` uncached up to `14,400` cells), heuristic `[0..100]` scorecard cleanly separated from hard physical feasibility, repaired conflict-free default bedroom (`89/100`) preserving user-saved layouts, `0.04 ms` live drag collision previews, `Analyze` toolbar toggle, `Analysis` tab, and 8 independent 3D overlays (`106–121 FPS`).
-
-- **Parametric Room Architecture (`v0.3.0`)**: Editable `2.40–12.00 m` room width/length, `2.20–4.50 m` ceiling height, and `0.08–0.40 m` wall thickness via detached `Apply Changes` / `Cancel` draft with full boundary, height, and attachment validation.
-- **Multi-Wall Doors, Windows & Attachments**: Multiple doors and windows across `north`, `south`, `east`, and `west` walls using modular procedural assemblies, canonical `WallFrame` transforms, seamless meter-tiled wall panel UVs, exterior corner junction columns, synced meters/normalized inspector editing, viewport selection + wall-constrained dragging, toggleable dimension overlays & `Ceiling` override, explicit `openingAttachment` curtains, `wallAnchor` art, normalized `ceilingAnchor` pendant lights, and lossless `1.0.0 → 1.1.0` persistence migration.
-- **Interactive Interior Editor (`v0.2.0`)**: Searchable/filterable Furniture Catalog (`Select`/`Move`/`Rotate` gizmos, `0.10 m / 15°` snapping, boundary validation), editable `X / Z / Yaw` inspector inputs, Duplicate/Delete/Focus, rigid parent-child `supportId` transfers, bounded `100`-entry shared Undo/Redo `CommandHistory`, keyboard shortcuts, and Zod-validated `localStorage` autosave + `Restore Default Bedroom`.
-- **Interactive Camera & Rendering Foundation (`v0.1.0`)**: Bundled CC0/CC-BY/FAL `.glb` furniture & PBR materials (`11.30 MB`), warm lighting with proportional soft & contact shadows, `Dollhouse` automatic wall cutaway, orthographic `Top-Down`, `Room View`, `Fit Room`, `Reset`, fullscreen `Presentation Mode`, graphics quality profiles, and WebXR probe.
+- **Conversational AI Interior Design Agent**: Stateless Python 3.12 + FastAPI + OpenRouter backend (`ADR-003`) with `15` allowlisted tools, server-side `OPENROUTER_API_KEY` isolation, semantic spatial target resolution, detached previews, single-Undo `ApplyAssistantBatchCommand`, AI-triggered Web Worker optimization, and browser-local **Offline Demo Mode**.
+- **Desktop First-Person Walkthrough (`1.65 m` Eye Height)**: Frame-rate-independent `WASD` + `Shift` + Mouse-look navigation inside a fully enclosed room (all four walls + ceiling restored), anti-tunneling collision resolution against solid furniture and room boundaries (`src/spatial/walkthroughCollision.ts`), `Reset Viewpoint`, and clean camera restoration.
+- **Native WebXR Virtual Reality**: Browser `navigator.xr` capability check, `Enter VR` session management (`immersive-vr`), collision-aware controller teleportation reticle & thumbstick snap turning (`30°`), clean session exit, and automatic **Desktop Walkthrough (Fallback)** when no VR headset is present.
+- **Interior Customization (Design Tab)**: Selectable floor finishes (`Natural Oak`, `Light Wood`, `Dark Wood`, `Neutral Tile`), wall & ceiling color palettes + custom pickers, visual lighting presets (`Daylight`, `Warm Evening`, `Neutral Studio`), light intensity slider, practical lamp toggles, `Reset Appearance`, and Undo/Redo support.
+- **Project Management & Demo Scenarios (Project & Demo Menus)**: Project renaming, `New Room`, browser-local autosave + explicit `Save`, schema-validated JSON `Export` / `Import` (with confirmation and zero secrets), WebGL `Export PNG` screenshot capture (Studio & Presentation Mode), and three reusable demonstration scenarios (`Scenario A — Modern Oak Bedroom`, `Scenario B — Spatial Problem Bedroom`, `Scenario C — Customized Evening Suite`).
+- **Intelligent Layout Optimization (`v0.5.0`) & Spatial Engine (`v0.4.0`)**: Client-side Web Worker optimizer (`ADR-002`, $U = 0.30E + 0.25S + 0.20C + 0.10L + 0.15P$), 2D OBB + Y-interval SAT collision detection, `0.10 m` 4-connected BFS circulation, heuristic ergonomic scorecard, parametric multi-wall room architecture (`v0.3.0`), interactive gizmo editor (`v0.2.0`), and PBR visual foundation (`v0.1.0`).
 
 ---
 
 ## Quick Start
 
-**Prerequisites**: Node.js LTS (verified with `v26.13.1` / `npm 11.20.0`).
+### One-Command Startup (Windows PowerShell)
 
 ```powershell
-cd frontend
-npm ci
-npm run dev
+.\scripts\start-demo.ps1
 ```
 
-### Quality & Verification Commands
+Offline-only startup (no backend required):
 
 ```powershell
-cd frontend
-npm run typecheck   # TypeScript strict check
-npm run lint        # ESLint check
-npm run test        # Vitest unit & component tests
-npm run build       # Production Vite build
-npm run test:e2e    # Playwright headless browser & screenshot suite
+.\scripts\start-demo.ps1 -OfflineOnly
 ```
+
+- **Application URL**: `http://localhost:5173`
+- **Optional Online AI Setup**: Copy `backend/.env.example` to `backend/.env` and set `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` (default `openai/gpt-4o-mini`).
+- **Manual Fallback**:
+  - Backend: `cd backend; .\.venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8000`
+  - Frontend: `cd frontend; npm run dev`
 
 ---
 
-## Technology Stack
+## Walkthrough & WebXR Controls
 
-- **Frontend**: React `19.3.1`, TypeScript (`~5.9.3` strict), Vite `8.4.0`, Tailwind CSS `4.3.5`, Zustand `5.1.0`, Zod `4.6.7`, Lucide Icons
-- **3D & XR**: Three.js `0.187.0`, React Three Fiber `9.8.2`, Drei `10.7.9`, WebXR smoke check (`@react-three/xr` planned for `v0.7.0`)
-- **Backend & AI (`v0.5.0+`)**: Python 3.12, FastAPI, Pydantic, NumPy, SciPy, OpenRouter API (planned)
-- **Quality & Testing**: Vitest `5.1.2`, React Testing Library, Playwright `1.65.1`, GitHub Actions
+- **Walkthrough**: `W/A/S/D` move (`Shift` faster), click or drag to look around, `Esc` releases pointer lock, toolbar/HUD provides `Reset Viewpoint` and `Exit Walkthrough`.
+- **WebXR**: Requires a WebXR-capable browser (`HTTPS` or `localhost`) and `immersive-vr` runtime/headset; desktop laptops without VR hardware automatically fall back to **Desktop Walkthrough**.
 
 ---
 
-## Repository Documentation
+## Known Limitations
 
-- [Persistent Agent Instructions](./AGENTS.md)
-- [Development Roadmap](./ROADMAP.md)
-- [Changelog](./CHANGELOG.md)
-- [Project Vision](./docs/PROJECT_VISION.md)
-- [System Architecture](./docs/ARCHITECTURE.md)
-- [Development Guidelines](./docs/DEVELOPMENT_GUIDELINES.md)
-- [Testing Strategy](./docs/TESTING_STRATEGY.md)
-- [Asset Manifest](./docs/assets/ASSET_MANIFEST.md)
-- [ADR-001: Browser-Native Architecture](./docs/decisions/ADR-001-browser-native-architecture.md)
-- [ADR-002: Client-Worker Optimization Architecture](./docs/decisions/ADR-002-client-worker-optimization-architecture.md)
-- [v0.1.0 Release Tracking](./docs/releases/v0.1.0.md)
-- [v0.1.0 Verification Report](./evidence/v0.1.0/verification-report.md)
-- [v0.2.0 Release Tracking](./docs/releases/v0.2.0.md)
-- [v0.2.0 Verification Report](./evidence/v0.2.0/verification-report.md)
-- [v0.3.0 Release Tracking](./docs/releases/v0.3.0.md)
-- [v0.3.0 Verification Report](./evidence/v0.3.0/verification-report.md)
-- [v0.4.0 Release Tracking](./docs/releases/v0.4.0.md)
-- [v0.4.0 Verification Report](./evidence/v0.4.0/verification-report.md)
-- [v0.5.0 Release Tracking](./docs/releases/v0.5.0.md)
-- [v0.5.0 Verification Report](./evidence/v0.5.0/verification-report.md)
+- **Physical VR Headset**: Hardware headset session entry & controller ergonomics are capability-dependent; verified on desktop via `navigator.xr` capability checks and fallback flows rather than physical HMD testing.
+- **Artistic Lighting**: `Daylight`, `Warm Evening`, and `Neutral Studio` adjust artistic visual lighting rather than simulating physical circadian lux.
+- **Local Unauthenticated Backend**: FastAPI binds to `127.0.0.1` for local academic demonstration and is not intended for public internet deployment.
+
+---
+
+## Quality & Documentation Links
+
+- [5-Minute Academic Demo Guide](./docs/DEMO_GUIDE.md)
+- [Backend Setup & Security Guide](./backend/README.md)
+- [ADR-003: Conversational AI Orchestration](./docs/decisions/ADR-003-conversational-ai-orchestration.md)
+- [Architecture](./docs/ARCHITECTURE.md) | [Roadmap](./ROADMAP.md) | [Changelog](./CHANGELOG.md)
