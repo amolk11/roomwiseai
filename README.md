@@ -2,11 +2,13 @@
 
 **RoomWise AI** is a browser-native, AI-powered 3D interior design, spatial optimization, and WebXR virtual reality studio developed as a B.Tech Robotics and Artificial Intelligence academic engineering project.
 
-> **Current Status**: **`v0.5.0` Intelligent Layout Optimization and Multi-Objective Design Engine** (`accepted` baseline on `main`). Next milestone: **`v0.6.0` Conversational AI Interior Design Agent** (`planned`). See [`ROADMAP.md`](./ROADMAP.md) for upcoming milestones.
+> **Current Status**: **`v0.6.0` Conversational AI Interior Design Agent** (`verified` on `release/v0.6.0`, awaiting owner acceptance). Accepted `main` baseline: **`v0.5.0`**. See [`ROADMAP.md`](./ROADMAP.md) and [`backend/README.md`](./backend/README.md).
 
 ---
 
-## Implemented Through v0.5.0
+## Implemented Through v0.6.0
+
+- **Conversational AI Interior Design Agent (`v0.6.0`)**: Stateless Python 3.12 + FastAPI + OpenRouter backend (`ADR-003`) with server-side `OPENROUTER_API_KEY` isolation, `15` allowlisted tools, bounded orchestration (`<= 6` tool calls, `<= 2` repair retries, `30 s` deadline), semantic spatial target resolution (`near_opening`, `against_wall`, `near_furniture`, `relative_translation`), stale/lock/replay protection, detached 3D proposal previews, atomic single-Undo `ApplyAssistantBatchCommand`, AI-triggered Web Worker optimization, and a zero-backend **Offline Demo Mode** (`Offline Demo Mode — deterministic predefined actions`).
 
 - **Intelligent Layout Optimization (`v0.5.0`)**: Client-side Web Worker optimizer (`ADR-002`) running a 7-stage evaluation pipeline (multi-start greedy seeding + seeded simulated annealing + catalog-aware RMSD diversity archive) maximizing $U = 0.30E + 0.25S + 0.20C + 0.10L + 0.15P$ while strictly enforcing `v0.4.0` SAT collisions, doorway access, and session furniture locks; includes 5 presets, custom weights, `0.4 ms` synchronous worker cancellation, non-destructive `Previewing Option #k` mode, and atomic single-Undo `ApplyOptimizedLayoutCommand`.
 
