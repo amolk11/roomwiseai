@@ -3,7 +3,19 @@ export type WallSide = WallOrientation;
 
 export type OpeningKind = 'door' | 'window';
 
-export type ViewMode = 'dollhouse' | 'top-down' | 'room';
+export type ViewMode = 'dollhouse' | 'top-down' | 'room' | 'walkthrough';
+
+export type FloorFinishId = 'natural-oak' | 'light-wood' | 'dark-wood' | 'neutral-tile';
+export type LightingPresetId = 'daylight' | 'warm-evening' | 'neutral-studio';
+
+export interface RoomAppearance {
+  floorFinish: FloorFinishId;
+  wallColor: string;
+  ceilingColor: string;
+  lightingPreset: LightingPresetId;
+  lightIntensity: number;
+  practicalLampsOn: boolean;
+}
 
 export type QualityProfile = 'performance' | 'balanced' | 'high';
 
@@ -84,6 +96,7 @@ export interface ProjectDocument {
   dimensions: RoomDimensions;
   openings: RoomOpening[];
   furniture: FurnitureInstance[];
+  appearance?: RoomAppearance;
 }
 
 export interface AllowedTransformations {

@@ -16,6 +16,8 @@ export function FurnitureItemMesh({ instance }: Props) {
   const catalogItem = getCatalogItem(instance.catalogId);
   const selectedItemId = useStudioStore((s) => s.selectedItemId);
   const editMode = useStudioStore((s) => s.editMode);
+  const viewMode = useStudioStore((s) => s.viewMode);
+  const vrSessionActive = useStudioStore((s) => s.vrSessionActive);
   const isPresentationMode = useStudioStore((s) => s.isPresentationMode);
   const selectItem = useStudioStore((s) => s.selectItem);
   const wallVisibility = useStudioStore((s) => s.wallVisibility);
@@ -71,7 +73,9 @@ export function FurnitureItemMesh({ instance }: Props) {
   const isSelected = selectedItemId === instance.id;
   const ringWidth = catalogItem.dimensions.width * instance.scale[0] + 0.12;
   const ringDepth = catalogItem.dimensions.depth * instance.scale[2] + 0.12;
-  const showSelectionRing = isSelected && editMode === 'select' && !isPresentationMode;
+  const immersiveOrLockedView = viewMode === 'walkthrough' || vrSessionActive;
+  const showSelectionRing =
+    isSelected && editMode === 'select' && !isPresentationMode && !immersiveOrLockedView;
 
   return (
     <>

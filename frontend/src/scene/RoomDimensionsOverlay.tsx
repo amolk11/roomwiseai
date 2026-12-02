@@ -13,13 +13,15 @@ export function RoomDimensionsOverlay() {
   const selectedOpeningId = useStudioStore((s) => s.selectedOpeningId);
   const showDimensionsOverlay = useStudioStore((s) => s.showDimensionsOverlay);
   const isPresentationMode = useStudioStore((s) => s.isPresentationMode);
+  const viewMode = useStudioStore((s) => s.viewMode);
+  const vrSessionActive = useStudioStore((s) => s.vrSessionActive);
 
   const selectedOpening = useMemo(
     () => openings.find((o) => o.id === selectedOpeningId),
     [openings, selectedOpeningId],
   );
 
-  if (!showDimensionsOverlay || isPresentationMode) {
+  if (!showDimensionsOverlay || isPresentationMode || viewMode === 'walkthrough' || vrSessionActive) {
     return null;
   }
 
