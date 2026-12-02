@@ -6,6 +6,7 @@ import {
   AssistantRequestSchema,
   AssistantResponseSchema,
   ProposedActionSchema,
+  RoomContextSnapshotSchema,
 } from '../../src/assistant/schemas';
 import { resolveSemanticMoveTarget } from '../../src/assistant/targetResolver';
 import { simulateAssistantProposal } from '../../src/assistant/toolExecutor';
@@ -25,6 +26,16 @@ describe('v0.6.0 Conversational AI Assistant Engine', () => {
   it('validates shared golden contract fixtures and rejects invalid payloads', () => {
     expect(AssistantRequestSchema.safeParse(goldenFixtures.validRequest).success).toBe(true);
     expect(AssistantResponseSchema.safeParse(goldenFixtures.validResponse).success).toBe(true);
+
+    // Regression: DEFAULT_BEDROOM_PROJECT contains curtains ('opening'), surface, wall, ceiling, floor
+    const defaultCtx = buildRoomContextSnapshot({
+      project: DEFAULT_BEDROOM_PROJECT,
+      spatialReport: analyzeRoomSpatial(DEFAULT_BEDROOM_PROJECT),
+      preferences: DEFAULT_OPTIMIZATION_PREFERENCES,
+      lockedFurnitureIds: [],
+    });
+    expect(defaultCtx.furniture.some((f) => f.placementType === 'opening')).toBe(true);
+    expect(RoomContextSnapshotSchema.safeParse(defaultCtx).success).toBe(true);
 
     for (const invalid of goldenFixtures.invalidRequests as Array<{
       name: string;

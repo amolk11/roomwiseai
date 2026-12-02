@@ -4,6 +4,14 @@ import { ASSISTANT_CONTRACT_VERSION } from './types';
 const FiniteNumber = z.number().finite();
 const WallOrientationZ = z.enum(['west', 'south', 'east', 'north']);
 const OpeningKindZ = z.enum(['door', 'window']);
+const PlacementTypeZ = z.enum([
+  'floor',
+  'surface',
+  'wall',
+  'opening',
+  'ceiling',
+  'fixed',
+]);
 const OptimizationPresetIdZ = z.enum([
   'balanced',
   'open-space',
@@ -49,7 +57,7 @@ export const RoomContextFurnitureSchema = z
     id: z.string().min(1).max(120),
     catalogId: z.string().min(1).max(120),
     label: z.string().min(1).max(160),
-    placementType: z.enum(['floor', 'surface', 'wall', 'ceiling']),
+    placementType: PlacementTypeZ,
     position: z.tuple([FiniteNumber, FiniteNumber, FiniteNumber]),
     rotationYDeg: FiniteNumber.min(-360).max(360),
     dimensions: z
@@ -73,7 +81,7 @@ export const RoomContextCatalogItemSchema = z
     catalogId: z.string().min(1).max(120),
     name: z.string().min(1).max(160),
     category: z.string().min(1).max(80),
-    placementType: z.enum(['floor', 'surface', 'wall', 'ceiling']),
+    placementType: PlacementTypeZ,
   })
   .strict();
 

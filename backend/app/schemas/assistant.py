@@ -9,7 +9,7 @@ ASSISTANT_CONTRACT_VERSION = "1.0.0"
 
 WallOrientation = Literal["west", "south", "east", "north"]
 OpeningKind = Literal["door", "window"]
-PlacementType = Literal["floor", "surface", "wall", "ceiling"]
+PlacementType = Literal["floor", "surface", "wall", "opening", "ceiling", "fixed"]
 OptimizationPresetId = Literal[
     "balanced",
     "open-space",

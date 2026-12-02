@@ -90,15 +90,18 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     @app.exception_handler(RequestValidationError)
     async def handle_validation_error(_request: Request, exc: RequestValidationError):
         first_err = exc.errors()[0] if exc.errors() else {"msg": "Invalid request payload"}
+        loc = first_err.get("loc") or []
+        field_path = ".".join(str(part) for part in loc) if loc else "request"
+        msg = str(first_err.get("msg", "Invalid request schema"))
         return JSONResponse(
             status_code=422,
             content={
                 "detail": {
                     "code": "INVALID_REQUEST_SCHEMA",
-                    "message": str(first_err.get("msg", "Invalid request schema")),
+                    "message": f"{field_path}: {msg}",
                     "retryable": False,
                     "suggestOfflineDemo": False,
-                    "details": {"errorCount": len(exc.errors())},
+                    "details": {"errorCount": len(exc.errors()), "field": field_path},
                 }
             },
         )
