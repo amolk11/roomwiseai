@@ -9,7 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- Future milestones (`v0.7.0` Immersive Virtual Reality Experience onward) remain `planned`.
+### Added (Final MVP Integration — v0.7.0–v1.0.0 Scope)
+- **Desktop First-Person Walkthrough (`WalkthroughController.tsx`, `walkthroughCollision.ts`, `WalkthroughOverlay.tsx`)**: Added `1.65 m` eye-height `WASD` + `Shift` + pointer-lock/drag-look walkthrough with all 4 walls and ceiling restored, anti-tunneling solid-furniture collision & sliding, valid doorway spawn selection, and clean camera restoration on exit.
+- **Native WebXR Immersive VR (`WebXRSessionManager.tsx`)**: Added `Enter VR` (`immersive-vr`), `Exit VR`, controller trigger teleportation reticle validated against walkable bounds, thumbstick snap turning (`30°`), and one-click **Desktop Walkthrough (Fallback)** when headsets are absent.
+- **Interior Appearance Customization (`DesignAppearancePanel.tsx`, `appearancePresets.ts`, `UpdateAppearanceCommand`)**: Added floor finishes (`Natural Oak`, `Light Wood`, `Dark Wood`, `Neutral Tile`), wall/ceiling color palettes + custom pickers, artistic lighting presets (`Daylight`, `Warm Evening`, `Neutral Studio`), light intensity slider, practical lamp toggles, Undo/Redo, and persistence (`projectSchema.ts`).
+- **Project Management & Guided Demo Scenarios (`ProjectManagementPanel.tsx`, `projectIO.ts`, `demoScenarios.ts`, `scripts/start-demo.ps1`, `docs/DEMO_GUIDE.md`)**: Added project renaming, `New Room`, schema-validated JSON `Export` / `Import`, WebGL `Export PNG` screenshots (Studio & Presentation Mode), 3 integrated Demo Scenarios, 6 suggested AI demo prompt chips, and PowerShell one-command launcher.
 
 ---
 
