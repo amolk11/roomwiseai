@@ -289,4 +289,57 @@ describe('StudioShell v0.2.0 Editor Controls', () => {
     fireEvent.click(focusBtns[0]!);
     expect(useStudioStore.getState().selectedViolationId).not.toBeNull();
   });
+
+  it('opens optimize workspace, locks furniture, runs optimization, previews non-destructively, applies, and undoes atomically', async () => {
+    render(<StudioShell />);
+    await waitFor(() =>
+      expect(useStudioStore.getState().webxrStatus.checked).toBe(true),
+    );
+
+    // Open Optimize workspace via TopToolbar button
+    fireEvent.click(screen.getByRole('button', { name: /Open layout optimization/i }));
+    expect(useStudioStore.getState().leftSidebarTab).toBe('optimize');
+
+    // Lock Queen Bed
+    fireEvent.click(screen.getByRole('button', { name: /Lock Queen Bed/i }));
+    expect(useStudioStore.getState().optimizationLocks).toContain('bed-queen-01');
+
+    // Run deterministic bounded optimization via store action or Optimize button
+    fireEvent.click(screen.getByRole('button', { name: /Optimize Layout/i }));
+
+    await waitFor(
+      () => expect(useStudioStore.getState().optimizationResult).not.toBeNull(),
+      { timeout: 10000 },
+    );
+
+    const res = useStudioStore.getState().optimizationResult!;
+    expect(res.recommendations.length).toBeGreaterThanOrEqual(1);
+
+    // Preview Option #1 -> zero CommandHistory mutation, PreviewBanner visible
+    const previewBtns = screen.getAllByRole('button', { name: /^Preview$/i });
+    fireEvent.click(previewBtns[0]!);
+    expect(useStudioStore.getState().optimizationPreview).not.toBeNull();
+    expect(useStudioStore.getState().canUndo).toBe(false);
+    expect(screen.getByRole('region', { name: /Optimization Candidate Preview/i })).toBeInTheDocument();
+
+    // Cancel preview restores baseline cleanly
+    fireEvent.click(screen.getByRole('button', { name: /Cancel Preview/i }));
+    expect(useStudioStore.getState().optimizationPreview).toBeNull();
+
+    // Apply Layout -> single Undo entry
+    const beforePositions = useStudioStore
+      .getState()
+      .project.furniture.map((f) => [...f.position]);
+    const applyBtns = screen.getAllByRole('button', { name: /Apply Layout/i });
+    fireEvent.click(applyBtns[0]!);
+    expect(useStudioStore.getState().canUndo).toBe(true);
+    expect(useStudioStore.getState().optimizationPreview).toBeNull();
+
+    // Undo restores exact original coordinates
+    fireEvent.click(screen.getByRole('button', { name: /^Undo$/i }));
+    const afterUndoPositions = useStudioStore
+      .getState()
+      .project.furniture.map((f) => [...f.position]);
+    expect(afterUndoPositions).toEqual(beforePositions);
+  });
 });
