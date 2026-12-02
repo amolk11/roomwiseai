@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Activity,
+  Bot,
   Box,
   Check,
   Compass,
@@ -69,6 +70,7 @@ export function TopToolbar() {
   const setShowDimensionsOverlay = useStudioStore((s) => s.setShowDimensionsOverlay);
   const toggleAnalyzeMode = useStudioStore((s) => s.toggleAnalyzeMode);
   const openOptimizeWorkspace = useStudioStore((s) => s.openOptimizeWorkspace);
+  const openAssistantWorkspace = useStudioStore((s) => s.openAssistantWorkspace);
   const undo = useStudioStore((s) => s.undo);
   const redo = useStudioStore((s) => s.redo);
   const enterPresentationMode = useStudioStore((s) => s.enterPresentationMode);
@@ -106,7 +108,7 @@ export function TopToolbar() {
   return (
     <header className="relative z-30 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-stone-200 bg-white/95 px-3 backdrop-blur-xs">
       {/* Left: Brand, Save Status & History */}
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5 2xl:gap-2">
         <div className="flex shrink-0 items-center gap-2">
           <div className="flex h-7 w-7 items-center justify-center rounded-md bg-stone-900 text-amber-300">
             <Compass className="h-4 w-4" />
@@ -160,7 +162,7 @@ export function TopToolbar() {
       </div>
 
       {/* Center: Edit Tools, Snap, View Modes & Camera Framing */}
-      <div className="flex shrink-0 items-center gap-1.5 2xl:gap-2">
+      <div className="flex min-w-0 items-center gap-1 overflow-x-auto 2xl:gap-1.5">
         <div
           role="group"
           aria-label="Editing Tool Mode"
@@ -342,6 +344,22 @@ export function TopToolbar() {
             <Sparkles className="h-3.5 w-3.5" />
             <span className="hidden 2xl:inline">Optimize</span>
           </button>
+
+          <button
+            type="button"
+            aria-label="Open AI design assistant"
+            aria-pressed={leftSidebarTab === 'assistant'}
+            onClick={openAssistantWorkspace}
+            title="Open conversational AI interior design assistant"
+            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+              leftSidebarTab === 'assistant'
+                ? 'border-amber-700/40 bg-amber-700/10 text-amber-900'
+                : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50 hover:text-stone-900'
+            }`}
+          >
+            <Bot className="h-3.5 w-3.5" />
+            <span className="hidden 2xl:inline">Assistant</span>
+          </button>
         </div>
       </div>
 
@@ -369,8 +387,8 @@ export function TopToolbar() {
             title="WebXR browser capability smoke check (VR session planned for v0.7.0)"
           >
             <Glasses className="h-3.5 w-3.5 text-stone-600" />
-            <span className="hidden 2xl:inline">{webxrStatus.summary}</span>
-            <span className="2xl:hidden">WebXR</span>
+            <span className="hidden min-[2200px]:inline">{webxrStatus.summary}</span>
+            <span className="min-[2200px]:hidden">WebXR</span>
           </button>
 
           {xrOpen && (
