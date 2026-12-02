@@ -30,6 +30,8 @@ function SelectedObjectInspector({ item }: { item: FurnitureInstance }) {
   const removeSelectedFurniture = useStudioStore((s) => s.removeSelectedFurniture);
   const commitTransform = useStudioStore((s) => s.commitTransform);
   const setEditorFeedback = useStudioStore((s) => s.setEditorFeedback);
+  const optimizationLocks = useStudioStore((s) => s.optimizationLocks);
+  const toggleFurnitureLock = useStudioStore((s) => s.toggleFurnitureLock);
 
   const committedX = item.position[0].toFixed(2);
   const committedZ = item.position[2].toFixed(2);
@@ -189,6 +191,24 @@ function SelectedObjectInspector({ item }: { item: FurnitureInstance }) {
             Delete
           </button>
         </div>
+
+        {isFloorEditable && !item.supportId && (
+          <button
+            type="button"
+            onClick={() => toggleFurnitureLock(item.id)}
+            aria-pressed={optimizationLocks.includes(item.id)}
+            className={`mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
+              optimizationLocks.includes(item.id)
+                ? 'border-amber-700/40 bg-amber-50 text-amber-950'
+                : 'border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100'
+            }`}
+          >
+            <Lock className="h-3 w-3" />
+            {optimizationLocks.includes(item.id)
+              ? 'Locked for Optimization (Unlock)'
+              : 'Lock Position for Optimization'}
+          </button>
+        )}
       </div>
 
       {/* Placement Restriction Notice for non-floor items */}

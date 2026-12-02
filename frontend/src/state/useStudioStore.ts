@@ -15,15 +15,35 @@ import {
   TransformFurnitureCommand,
   createStableInstanceId,
 } from '../commands/furnitureCommands';
+import { ApplyOptimizedLayoutCommand } from '../commands/optimizationCommands';
 import { DEFAULT_BEDROOM_PROJECT } from '../domain/defaultBedroom';
 import { cloneProjectDocument } from '../domain/projectSchema';
 import type { WallVisibilityState } from '../geometry/roomCutaway';
 import { createDefaultOpeningSpec } from '../geometry/openings';
 import {
+  DEFAULT_OPTIMIZATION_CONFIG,
+  DEFAULT_OPTIMIZATION_PREFERENCES,
+  createPreferencesFromPreset,
+} from '../optimization/config';
+import {
+  applyTransformsToProject,
+  expandEffectiveLockedIds,
+} from '../optimization/constraints';
+import type {
+  OptimizationCandidate,
+  OptimizationPreferences,
+  OptimizationPresetId,
+  OptimizationProgress,
+  OptimizationResult,
+  OptimizationWeights,
+} from '../optimization/types';
+import { OptimizationWorkerClient } from '../services/optimizationWorkerClient';
+import {
   loadLocalProject,
   saveLocalProject,
 } from '../services/localPersistence';
-import { analyzeRoomSpatial } from '../spatial/analyzeRoom';
+import { analyzeRoomSpatial, buildSpatialRevisionKey } from '../spatial/analyzeRoom';
+import { DEFAULT_SPATIAL_CONFIG } from '../spatial/config';
 import { findSpatialInitialPlacementPosition } from '../spatial/placementSearch';
 import type {
   DragPreviewSpatialResult,
@@ -57,7 +77,13 @@ export interface TransientTransformPreview {
   wasClamped: boolean;
 }
 
-export type LeftSidebarTab = 'inventory' | 'catalog' | 'analysis';
+export type LeftSidebarTab = 'inventory' | 'catalog' | 'analysis' | 'optimize';
+
+export interface OptimizationPreviewState {
+  candidate: OptimizationCandidate;
+  previewProject: ProjectDocument;
+  previewReport: SpatialAnalysisReport;
+}
 
 export interface SpatialOverlayLayersState {
   footprints: boolean;
@@ -93,6 +119,13 @@ interface StudioState {
   spatialLayers: SpatialOverlayLayersState;
   selectedViolationId: string | null;
   leftSidebarTab: LeftSidebarTab;
+  optimizationLocks: string[];
+  optimizationPreferences: OptimizationPreferences;
+  optimizationRunning: boolean;
+  optimizationRequestId: string | null;
+  optimizationProgress: OptimizationProgress | null;
+  optimizationResult: OptimizationResult | null;
+  optimizationPreview: OptimizationPreviewState | null;
   viewMode: ViewMode;
   editMode: EditMode;
   snapEnabled: boolean;
@@ -135,6 +168,25 @@ interface StudioState {
   selectViolation: (violationId: string | null) => void;
   focusViolation: (violationId: string) => void;
   setDragPreviewSpatial: (preview: DragPreviewSpatialResult | null) => void;
+  openOptimizeWorkspace: () => void;
+  toggleFurnitureLock: (itemId: string) => void;
+  lockSelectedFurniture: () => void;
+  clearOptimizationLocks: () => void;
+  setOptimizationPreset: (presetId: OptimizationPresetId) => void;
+  setOptimizationWeights: (weights: OptimizationWeights) => void;
+  setOptimizationOptions: (
+    patch: Partial<
+      Pick<
+        OptimizationPreferences,
+        'prioritizeWindowWorkspace' | 'displacementToleranceMeters' | 'requireAllDoorsAccessible'
+      >
+    >,
+  ) => void;
+  startOptimization: (options?: { seed?: number; maxEvaluations?: number }) => void;
+  cancelOptimization: () => void;
+  previewOptimizationCandidate: (candidateId: string) => void;
+  cancelOptimizationPreview: () => void;
+  applyOptimizationCandidate: (candidateId: string) => boolean;
   selectItem: (id: string | null) => void;
   focusItem: (id: string) => void;
   selectOpening: (id: string | null) => void;
@@ -187,8 +239,16 @@ let actionNonce = 1;
 const nextNonce = () => ++actionNonce;
 
 const commandHistory = new CommandHistory(100);
+const optimizationWorkerClient = new OptimizationWorkerClient();
+let optRequestCounter = 1;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingSaveProject: ProjectDocument | null = null;
+
+export const selectDisplayedProject = (state: StudioState): ProjectDocument =>
+  state.optimizationPreview ? state.optimizationPreview.previewProject : state.project;
+
+export const selectDisplayedSpatialReport = (state: StudioState): SpatialAnalysisReport =>
+  state.optimizationPreview ? state.optimizationPreview.previewReport : state.spatialReport;
 
 function syncHistoryFlags() {
   return {
@@ -243,6 +303,16 @@ export const useStudioStore = create<StudioState>((set, get) => {
     spatialLayers: { ...INITIAL_SPATIAL_LAYERS },
     selectedViolationId: null,
     leftSidebarTab: 'inventory',
+    optimizationLocks: [],
+    optimizationPreferences: {
+      ...DEFAULT_OPTIMIZATION_PREFERENCES,
+      weights: { ...DEFAULT_OPTIMIZATION_PREFERENCES.weights },
+    },
+    optimizationRunning: false,
+    optimizationRequestId: null,
+    optimizationProgress: null,
+    optimizationResult: null,
+    optimizationPreview: null,
     viewMode: 'dollhouse',
     editMode: 'select',
     snapEnabled: true,
@@ -310,6 +380,15 @@ export const useStudioStore = create<StudioState>((set, get) => {
 
     setEditMode: (editMode) =>
       set((state) => {
+        if (editMode !== 'select' && state.optimizationPreview) {
+          return {
+            editMode: 'select',
+            editorFeedback: {
+              kind: 'info',
+              message: 'Apply or exit candidate preview before manual editing.',
+            },
+          };
+        }
         if (editMode !== 'select' && state.selectedItemId) {
           const item = state.project.furniture.find((f) => f.id === state.selectedItemId);
           const cat = item ? getCatalogItem(item.catalogId) : undefined;
@@ -411,6 +490,347 @@ export const useStudioStore = create<StudioState>((set, get) => {
       }),
 
     setDragPreviewSpatial: (dragPreviewSpatial) => set({ dragPreviewSpatial }),
+
+    openOptimizeWorkspace: () =>
+      set((state) => ({
+        leftSidebarOpen: true,
+        leftSidebarTab: 'optimize',
+        editMode: 'select',
+        isTransforming: false,
+        transientTransform: null,
+        dragPreviewSpatial: null,
+        editorFeedback: state.optimizationPreview ? state.editorFeedback : null,
+      })),
+
+    toggleFurnitureLock: (itemId) =>
+      set((state) => {
+        const exists = state.optimizationLocks.includes(itemId);
+        const nextLocks = exists
+          ? state.optimizationLocks.filter((id) => id !== itemId)
+          : [...state.optimizationLocks, itemId];
+        optimizationWorkerClient.cancel();
+        return {
+          optimizationLocks: nextLocks,
+          optimizationRunning: false,
+          optimizationRequestId: null,
+          optimizationProgress: null,
+          optimizationResult: null,
+          optimizationPreview: null,
+        };
+      }),
+
+    lockSelectedFurniture: () =>
+      set((state) => {
+        if (!state.selectedItemId) return state;
+        if (state.optimizationLocks.includes(state.selectedItemId)) return state;
+        optimizationWorkerClient.cancel();
+        return {
+          optimizationLocks: [...state.optimizationLocks, state.selectedItemId],
+          optimizationRunning: false,
+          optimizationRequestId: null,
+          optimizationProgress: null,
+          optimizationResult: null,
+          optimizationPreview: null,
+        };
+      }),
+
+    clearOptimizationLocks: () => {
+      optimizationWorkerClient.cancel();
+      set({
+        optimizationLocks: [],
+        optimizationRunning: false,
+        optimizationRequestId: null,
+        optimizationProgress: null,
+        optimizationResult: null,
+        optimizationPreview: null,
+      });
+    },
+
+    setOptimizationPreset: (presetId) =>
+      set((state) => {
+        optimizationWorkerClient.cancel();
+        return {
+          optimizationPreferences: createPreferencesFromPreset(
+            presetId,
+            state.optimizationPreferences.requireAllDoorsAccessible,
+          ),
+          optimizationRunning: false,
+          optimizationRequestId: null,
+          optimizationProgress: null,
+          optimizationResult: null,
+          optimizationPreview: null,
+        };
+      }),
+
+    setOptimizationWeights: (weights) =>
+      set((state) => {
+        optimizationWorkerClient.cancel();
+        return {
+          optimizationPreferences: {
+            ...state.optimizationPreferences,
+            weights: { ...weights },
+          },
+          optimizationRunning: false,
+          optimizationRequestId: null,
+          optimizationProgress: null,
+          optimizationResult: null,
+          optimizationPreview: null,
+        };
+      }),
+
+    setOptimizationOptions: (patch) =>
+      set((state) => {
+        optimizationWorkerClient.cancel();
+        return {
+          optimizationPreferences: {
+            ...state.optimizationPreferences,
+            ...patch,
+          },
+          optimizationRunning: false,
+          optimizationRequestId: null,
+          optimizationProgress: null,
+          optimizationResult: null,
+          optimizationPreview: null,
+        };
+      }),
+
+    startOptimization: (options) => {
+      const state = get();
+      const requestId = `opt-req-${Date.now()}-${optRequestCounter++}`;
+      const baseRevisionKey = buildSpatialRevisionKey(state.project, DEFAULT_SPATIAL_CONFIG);
+      const snapshot = cloneProjectDocument(state.project);
+      const validLocks = state.optimizationLocks.filter((id) =>
+        snapshot.furniture.some((f) => f.id === id),
+      );
+      const optConfig = {
+        ...DEFAULT_OPTIMIZATION_CONFIG,
+        budget: {
+          ...DEFAULT_OPTIMIZATION_CONFIG.budget,
+          ...(options?.seed !== undefined ? { seed: options.seed } : {}),
+          ...(options?.maxEvaluations !== undefined
+            ? {
+                mode: 'deterministic-budget' as const,
+                maxEvaluations: options.maxEvaluations,
+              }
+            : {}),
+        },
+        annealing: {
+          ...DEFAULT_OPTIMIZATION_CONFIG.annealing,
+          moveProbabilities: { ...DEFAULT_OPTIMIZATION_CONFIG.annealing.moveProbabilities },
+        },
+      };
+
+      set({
+        optimizationRunning: true,
+        optimizationRequestId: requestId,
+        optimizationProgress: {
+          requestId,
+          baseRevisionKey,
+          evaluatedCount: 0,
+          maxEvaluations: optConfig.budget.maxEvaluations,
+          feasibleFound: 0,
+          bestUtilitySoFar: null,
+          elapsedMs: 0,
+          phase: 'preflight',
+        },
+        optimizationResult: null,
+        optimizationPreview: null,
+        editMode: 'select',
+        isTransforming: false,
+        transientTransform: null,
+        dragPreviewSpatial: null,
+      });
+
+      optimizationWorkerClient.start(
+        {
+          requestId,
+          baseRevisionKey,
+          projectSnapshot: snapshot,
+          spatialConfig: DEFAULT_SPATIAL_CONFIG,
+          optimizationConfig: optConfig,
+          preferences: {
+            ...state.optimizationPreferences,
+            weights: { ...state.optimizationPreferences.weights },
+          },
+          lockedFurnitureIds: validLocks,
+        },
+        {
+          onProgress: (progress) => {
+            const cur = get();
+            if (cur.optimizationRequestId !== progress.requestId) return;
+            const liveRev = buildSpatialRevisionKey(cur.project, DEFAULT_SPATIAL_CONFIG);
+            if (liveRev !== progress.baseRevisionKey) {
+              optimizationWorkerClient.cancel(progress.requestId);
+              return;
+            }
+            set({ optimizationProgress: progress });
+          },
+          onCompleted: (result) => {
+            const cur = get();
+            if (cur.optimizationRequestId !== result.requestId) return;
+            const liveRev = buildSpatialRevisionKey(cur.project, DEFAULT_SPATIAL_CONFIG);
+            if (liveRev !== result.baseRevisionKey) return;
+            set({
+              optimizationRunning: false,
+              optimizationResult: result,
+              optimizationProgress: null,
+            });
+          },
+          onCancelled: (cancelledId) => {
+            const cur = get();
+            if (cur.optimizationRequestId !== cancelledId) return;
+            set({
+              optimizationRunning: false,
+              optimizationRequestId: null,
+              optimizationProgress: null,
+              editorFeedback: { kind: 'info', message: 'Layout optimization cancelled.' },
+            });
+          },
+          onError: (errReqId, errMsg) => {
+            const cur = get();
+            if (cur.optimizationRequestId !== errReqId) return;
+            set({
+              optimizationRunning: false,
+              optimizationRequestId: null,
+              optimizationProgress: null,
+              editorFeedback: { kind: 'error', message: errMsg },
+            });
+          },
+        },
+      );
+    },
+
+    cancelOptimization: () => {
+      const state = get();
+      if (!state.optimizationRunning || !state.optimizationRequestId) return;
+      optimizationWorkerClient.cancel(state.optimizationRequestId);
+      set({
+        optimizationRunning: false,
+        optimizationRequestId: null,
+        optimizationProgress: null,
+        editorFeedback: { kind: 'info', message: 'Layout optimization cancelled.' },
+      });
+    },
+
+    previewOptimizationCandidate: (candidateId) => {
+      const state = get();
+      const result = state.optimizationResult;
+      if (!result) return;
+      const cand = result.recommendations.find((c) => c.id === candidateId);
+      if (!cand) return;
+
+      const currentRev = buildSpatialRevisionKey(state.project, DEFAULT_SPATIAL_CONFIG);
+      if (cand.baseRevisionKey !== currentRev) {
+        set({
+          optimizationPreview: null,
+          optimizationResult: null,
+          editorFeedback: {
+            kind: 'warning',
+            message: 'Room changed since optimization ran. Please optimize again.',
+          },
+        });
+        return;
+      }
+
+      const effectiveLocks = expandEffectiveLockedIds(state.project, state.optimizationLocks);
+      const previewProject = applyTransformsToProject(
+        state.project,
+        cand.transforms,
+        effectiveLocks,
+      );
+      const previewReport = analyzeRoomSpatial(previewProject, DEFAULT_SPATIAL_CONFIG, {
+        computePaths: true,
+      });
+
+      set((prev) => ({
+        optimizationPreview: {
+          candidate: cand,
+          previewProject,
+          previewReport,
+        },
+        editMode: 'select',
+        isTransforming: false,
+        transientTransform: null,
+        dragPreviewSpatial: null,
+        selectedViolationId: null,
+        shadowRefreshNonce: prev.shadowRefreshNonce + 1,
+      }));
+    },
+
+    cancelOptimizationPreview: () =>
+      set((prev) => {
+        if (!prev.optimizationPreview) return prev;
+        return {
+          optimizationPreview: null,
+          selectedViolationId: null,
+          shadowRefreshNonce: prev.shadowRefreshNonce + 1,
+          editorFeedback: { kind: 'info', message: 'Exited candidate preview.' },
+        };
+      }),
+
+    applyOptimizationCandidate: (candidateId) => {
+      const state = get();
+      const result = state.optimizationResult;
+      const cand =
+        result?.recommendations.find((c) => c.id === candidateId) ??
+        (state.optimizationPreview?.candidate.id === candidateId
+          ? state.optimizationPreview.candidate
+          : undefined);
+      if (!cand) return false;
+
+      const currentRev = buildSpatialRevisionKey(state.project, DEFAULT_SPATIAL_CONFIG);
+      const cmd = new ApplyOptimizedLayoutCommand({
+        candidate: cand,
+        expectedRevisionKey: currentRev,
+        lockedFurnitureIds: state.optimizationLocks,
+        spatialConfig: DEFAULT_SPATIAL_CONFIG,
+        requireAllDoorsAccessible: state.optimizationPreferences.requireAllDoorsAccessible,
+      });
+
+      const res = commandHistory.execute(cmd, state.project);
+      if (!res.ok) {
+        set({
+          editorFeedback: {
+            kind: 'error',
+            message: res.error ?? 'Failed to apply layout optimization.',
+          },
+        });
+        return false;
+      }
+      if (res.noOp) {
+        set({
+          optimizationPreview: null,
+          editorFeedback: { kind: 'info', message: 'Selected layout matches current positions.' },
+        });
+        return true;
+      }
+
+      optimizationWorkerClient.cancel();
+      set((prev) => ({
+        project: res.nextProject,
+        spatialReport: analyzeRoomSpatial(res.nextProject),
+        optimizationPreview: null,
+        optimizationResult: null,
+        optimizationRunning: false,
+        optimizationRequestId: null,
+        optimizationProgress: null,
+        selectedItemId: null,
+        selectedOpeningId: null,
+        selectedViolationId: null,
+        editMode: 'select',
+        isTransforming: false,
+        transientTransform: null,
+        dragPreviewSpatial: null,
+        editorFeedback: {
+          kind: 'info',
+          message: `Applied Optimization Option #${cand.rank}. Press Undo (Ctrl+Z) to revert.`,
+        },
+        shadowRefreshNonce: prev.shadowRefreshNonce + 1,
+        ...syncHistoryFlags(),
+      }));
+      scheduleSave(res.nextProject);
+      return true;
+    },
 
     selectItem: (selectedItemId) =>
       set((state) => {
@@ -1093,6 +1513,16 @@ export const useStudioStore = create<StudioState>((set, get) => {
         spatialLayers: { ...INITIAL_SPATIAL_LAYERS },
         selectedViolationId: null,
         leftSidebarTab: 'inventory',
+        optimizationLocks: [],
+        optimizationPreferences: {
+          ...DEFAULT_OPTIMIZATION_PREFERENCES,
+          weights: { ...DEFAULT_OPTIMIZATION_PREFERENCES.weights },
+        },
+        optimizationRunning: false,
+        optimizationRequestId: null,
+        optimizationProgress: null,
+        optimizationResult: null,
+        optimizationPreview: null,
         ceilingOverride: null,
         showDimensionsOverlay: false,
         editMode: 'select',
@@ -1105,6 +1535,31 @@ export const useStudioStore = create<StudioState>((set, get) => {
         autosaveProtected: false,
         ...syncHistoryFlags(),
       });
+      optimizationWorkerClient.cancel();
     },
   };
+});
+
+useStudioStore.subscribe((state, prev) => {
+  if (state.project !== prev.project) {
+    const newRev = buildSpatialRevisionKey(state.project, DEFAULT_SPATIAL_CONFIG);
+    optimizationWorkerClient.invalidateRevision(newRev);
+    const validIds = new Set(state.project.furniture.map((f) => f.id));
+    const prunedLocks = state.optimizationLocks.filter((id) => validIds.has(id));
+    if (
+      state.optimizationPreview ||
+      state.optimizationResult ||
+      state.optimizationRunning ||
+      prunedLocks.length !== state.optimizationLocks.length
+    ) {
+      useStudioStore.setState({
+        optimizationPreview: null,
+        optimizationResult: null,
+        optimizationRunning: false,
+        optimizationRequestId: null,
+        optimizationProgress: null,
+        optimizationLocks: prunedLocks,
+      });
+    }
+  }
 });

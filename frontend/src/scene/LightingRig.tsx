@@ -1,14 +1,14 @@
 import { useMemo } from 'react';
 import { ContactShadows, Environment } from '@react-three/drei';
 import * as THREE from 'three';
-import { useStudioStore } from '../state/useStudioStore';
+import { selectDisplayedProject, useStudioStore } from '../state/useStudioStore';
 import { QUALITY_PROFILES } from './qualityConfig';
 
 export function LightingRig() {
   const qualityProfile = useStudioStore((s) => s.qualityProfile);
   const viewMode = useStudioStore((s) => s.viewMode);
-  const dimensions = useStudioStore((s) => s.project.dimensions);
-  const furniture = useStudioStore((s) => s.project.furniture);
+  const dimensions = useStudioStore((s) => selectDisplayedProject(s).dimensions);
+  const furniture = useStudioStore((s) => selectDisplayedProject(s).furniture);
   const shadowRefreshNonce = useStudioStore((s) => s.shadowRefreshNonce);
   const quality = QUALITY_PROFILES[qualityProfile];
 
