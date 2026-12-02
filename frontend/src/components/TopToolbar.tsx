@@ -6,6 +6,7 @@ import {
   Check,
   Compass,
   Eye,
+  Footprints,
   Glasses,
   Layers,
   Magnet,
@@ -14,6 +15,7 @@ import {
   MousePointer,
   Move,
   PanelTop,
+  PlayCircle,
   Redo2,
   RotateCcw,
   RotateCw,
@@ -23,6 +25,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import { getCatalogItem } from '../catalog/furnitureCatalog';
+import { DEMO_SCENARIOS } from '../domain/demoScenarios';
 import { QUALITY_PROFILES } from '../scene/qualityConfig';
 import { useStudioStore } from '../state/useStudioStore';
 import type { EditMode, QualityProfile, ViewMode } from '../types/room';
@@ -31,6 +34,7 @@ const VIEW_MODES: { id: ViewMode; label: string; icon: typeof Box }[] = [
   { id: 'dollhouse', label: 'Dollhouse', icon: Box },
   { id: 'top-down', label: 'Top-Down', icon: Layers },
   { id: 'room', label: 'Room View', icon: Eye },
+  { id: 'walkthrough', label: 'Walkthrough', icon: Footprints },
 ];
 
 const EDIT_MODES: { id: EditMode; label: string; shortcut: string; icon: typeof MousePointer }[] = [
@@ -71,11 +75,17 @@ export function TopToolbar() {
   const toggleAnalyzeMode = useStudioStore((s) => s.toggleAnalyzeMode);
   const openOptimizeWorkspace = useStudioStore((s) => s.openOptimizeWorkspace);
   const openAssistantWorkspace = useStudioStore((s) => s.openAssistantWorkspace);
+  const vrSessionActive = useStudioStore((s) => s.vrSessionActive);
+  const enterVR = useStudioStore((s) => s.enterVR);
+  const exitVR = useStudioStore((s) => s.exitVR);
+  const enterWalkthrough = useStudioStore((s) => s.enterWalkthrough);
+  const loadDemoScenario = useStudioStore((s) => s.loadDemoScenario);
   const undo = useStudioStore((s) => s.undo);
   const redo = useStudioStore((s) => s.redo);
   const enterPresentationMode = useStudioStore((s) => s.enterPresentationMode);
 
   const [xrOpen, setXrOpen] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(false);
 
   const selectedItem = project.furniture.find((f) => f.id === selectedItemId);
   const selectedCat = selectedItem ? getCatalogItem(selectedItem.catalogId) : undefined;
@@ -360,6 +370,47 @@ export function TopToolbar() {
             <Bot className="h-3.5 w-3.5" />
             <span className="hidden 2xl:inline">Assistant</span>
           </button>
+
+          <div className="relative">
+            <button
+              type="button"
+              aria-label="Open demo scenarios"
+              aria-expanded={demoOpen}
+              onClick={() => setDemoOpen((v) => !v)}
+              title="Load guided academic demonstration scenario"
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-stone-200 bg-white px-2 py-1 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-50 hover:text-stone-900"
+            >
+              <PlayCircle className="h-3.5 w-3.5 text-amber-700" />
+              <span className="hidden 2xl:inline">Demo</span>
+            </button>
+
+            {demoOpen && (
+              <div
+                role="menu"
+                aria-label="Demo Scenarios Menu"
+                className="absolute left-0 top-9 z-40 w-72 rounded-xl border border-stone-200 bg-white p-2 shadow-lg"
+              >
+                <div className="px-2 py-1 text-[10.5px] font-semibold uppercase tracking-wide text-stone-400">
+                  Demo Scenarios
+                </div>
+                {DEMO_SCENARIOS.map((sc) => (
+                  <button
+                    key={sc.id}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      loadDemoScenario(sc.id);
+                      setDemoOpen(false);
+                    }}
+                    className="block w-full rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-amber-50/70"
+                  >
+                    <div className="text-xs font-semibold text-stone-900">{sc.title}</div>
+                    <div className="text-[10.5px] text-stone-500">{sc.subtitle}</div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -430,10 +481,50 @@ export function TopToolbar() {
                   </dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-stone-500">Headset validation</dt>
-                  <dd className="font-medium text-stone-800">Deferred (v0.7.0)</dd>
+                  <dt className="text-stone-500">Locomotion</dt>
+                  <dd className="font-medium text-stone-800">Teleport & Snap Turn</dd>
                 </div>
               </dl>
+
+              <div className="mt-3 flex flex-col gap-1.5 border-t border-stone-100 pt-2.5">
+                {vrSessionActive ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void exitVR();
+                      setXrOpen(false);
+                    }}
+                    className="w-full rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
+                  >
+                    Exit VR Session
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={!webxrStatus.immersiveVrSupported}
+                    onClick={() => {
+                      void enterVR();
+                      setXrOpen(false);
+                    }}
+                    className="w-full rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-800 disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    {webxrStatus.immersiveVrSupported
+                      ? 'Enter VR (immersive-vr)'
+                      : 'Enter VR (Requires Headset)'}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    enterWalkthrough();
+                    setXrOpen(false);
+                  }}
+                  className="w-full rounded-lg border border-stone-200 bg-amber-50 px-3 py-1.5 text-[11px] font-medium text-amber-950 hover:bg-amber-100"
+                >
+                  Desktop Walkthrough (Fallback)
+                </button>
+              </div>
             </div>
           )}
         </div>

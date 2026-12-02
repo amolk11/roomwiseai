@@ -82,6 +82,15 @@ export const FurnitureInstanceSchema = z.object({
   ceilingAnchor: CeilingAnchorSchema.optional(),
 });
 
+export const RoomAppearanceSchema = z.object({
+  floorFinish: z.enum(['natural-oak', 'light-wood', 'dark-wood', 'neutral-tile']),
+  wallColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  ceilingColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  lightingPreset: z.enum(['daylight', 'warm-evening', 'neutral-studio']),
+  lightIntensity: z.number().finite().min(0.3).max(2.0),
+  practicalLampsOn: z.boolean(),
+});
+
 export const ProjectDocumentSchema = z
   .object({
     schemaVersion: z.literal(CURRENT_PROJECT_SCHEMA_VERSION),
@@ -91,6 +100,7 @@ export const ProjectDocumentSchema = z
     dimensions: RoomDimensionsSchema,
     openings: z.array(RoomOpeningSchema),
     furniture: z.array(FurnitureInstanceSchema),
+    appearance: RoomAppearanceSchema.optional(),
   })
   .superRefine((doc, ctx) => {
     const dimRes = validateRoomDimensions(doc.dimensions);
@@ -357,5 +367,6 @@ export function cloneProjectDocument(doc: ProjectDocument): ProjectDocument {
       openingAttachment: f.openingAttachment ? { ...f.openingAttachment } : undefined,
       ceilingAnchor: f.ceilingAnchor ? { ...f.ceilingAnchor } : undefined,
     })),
+    appearance: doc.appearance ? { ...doc.appearance } : undefined,
   };
 }

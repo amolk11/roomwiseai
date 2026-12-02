@@ -90,17 +90,19 @@ export function runBrowserOfflineAssistant(request: AssistantRequest): Assistant
     },
   ];
 
-  // 1. Explain optimization improvements if candidates exist and user asks why recommended layout is better
-  if (
-    (msg.includes('better') || msg.includes('candidate') || msg.includes('compare') || msg.includes('why')) &&
-    ctx.optimizationState.recentCandidates.length > 0
-  ) {
-    const top = ctx.optimizationState.recentCandidates[0]!;
-    const circText =
-      top.accessibleWalkableRatio !== null
-        ? `${Math.round(top.accessibleWalkableRatio * 100)}% walkable floor`
-        : 'N/A walkable floor';
-    assistantMessage = `Observed Optimization Option #${top.rank}: composite utility ${(top.compositeUtility * 100).toFixed(0)}%, ergonomic score ${top.ergonomicScore ?? 'N/A'}/100, ${circText}. Moves: ${top.moveSummaries.slice(0, 3).join('; ') || 'No item moves.'}`;
+  // 1. Explain optimization improvements if user asks why recommended layout is better
+  if (msg.includes('better') || msg.includes('candidate') || msg.includes('compare') || msg.includes('improvement')) {
+    if (ctx.optimizationState.recentCandidates.length > 0) {
+      const top = ctx.optimizationState.recentCandidates[0]!;
+      const circText =
+        top.accessibleWalkableRatio !== null
+          ? `${Math.round(top.accessibleWalkableRatio * 100)}% walkable floor`
+          : 'N/A walkable floor';
+      assistantMessage = `Observed Optimization Option #${top.rank}: composite utility ${(top.compositeUtility * 100).toFixed(0)}%, ergonomic score ${top.ergonomicScore ?? 'N/A'}/100, ${circText}. Moves: ${top.moveSummaries.slice(0, 3).join('; ') || 'No item moves.'}`;
+    } else {
+      assistantMessage =
+        'No completed optimization candidates are available yet. Run an optimization request first so real before/after improvements can be explained.';
+    }
   }
   // 2. Demonstrate invalid move rejection (routed through real toolExecutor / validateAndResolvePlacement)
   else if (msg.includes('invalid') || msg.includes('outside') || msg.includes('99')) {
@@ -143,8 +145,11 @@ export function runBrowserOfflineAssistant(request: AssistantRequest): Assistant
       `Spatial Score ${sp.overallScore}/100, ${sp.blockingCollisionCount} blocking collision(s), ` +
       `${sp.blockedDoorCount} blocked doorway(s). ${violList || 'No active spatial violations.'}`;
   }
-  // 4. Optimize circulation while keeping bed fixed
-  else if (msg.includes('optim') || msg.includes('circulat')) {
+  // 4. Optimize circulation or open space
+  else if (msg.includes('optim') || msg.includes('circulat') || msg.includes('open space')) {
+    const presetId = msg.includes('open space') ? 'open-space' : 'circulation';
+    const presetLabel =
+      presetId === 'open-space' ? 'Maximize Open Space' : 'Clear Circulation Priority';
     const bed = ctx.furniture.find(
       (f) => f.catalogId.includes('bed') || f.label.toLowerCase().includes('bed'),
     );
@@ -153,14 +158,14 @@ export function runBrowserOfflineAssistant(request: AssistantRequest): Assistant
     proposals.push(
       makeProposal(
         request,
-        'Optimize Circulation (Bed Locked)',
+        lockIds.length > 0 ? `Optimize ${presetLabel} (Bed Locked)` : `Optimize: ${presetLabel}`,
         lockIds.length > 0
-          ? `Run Clear Circulation Priority optimization with ${bed!.label} locked for this run.`
-          : 'Run Clear Circulation Priority optimization.',
+          ? `Run ${presetLabel} optimization with ${bed!.label} locked for this run.`
+          : `Run ${presetLabel} optimization.`,
         [
           {
             type: 'run_optimization',
-            presetId: 'circulation',
+            presetId,
             requestLockIds: lockIds,
             requireAllDoorsAccessible: true,
             prioritizeWindowWorkspace: false,
@@ -171,8 +176,8 @@ export function runBrowserOfflineAssistant(request: AssistantRequest): Assistant
     );
     assistantMessage =
       lockIds.length > 0
-        ? `Interpreted request: Clear Circulation Priority with ${bed!.label} locked for this optimization run. Review and authorize below.`
-        : 'Interpreted request: Clear Circulation Priority optimization. Review and authorize below.';
+        ? `Interpreted request: ${presetLabel} with ${bed!.label} locked for this optimization run. Review and authorize below.`
+        : `Interpreted request: ${presetLabel} optimization. Review and authorize below.`;
   }
   // 5. Move study desk near window
   else if (msg.includes('desk') && msg.includes('window')) {

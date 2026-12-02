@@ -7,7 +7,6 @@ import {
   Crosshair,
   ExternalLink,
   Lock,
-  SlidersHorizontal,
   Trash2,
   X,
 } from 'lucide-react';
@@ -15,6 +14,8 @@ import { getCatalogItem } from '../catalog/furnitureCatalog';
 import { radToYawDeg, yawDegToRad } from '../geometry/bounds';
 import { useStudioStore } from '../state/useStudioStore';
 import type { FurnitureInstance } from '../types/room';
+import { DesignAppearancePanel } from './DesignAppearancePanel';
+import { ProjectManagementPanel } from './ProjectManagementPanel';
 import { RestoreRoomDialog } from './RestoreRoomDialog';
 import { RoomDimensionsDraftPanel } from './RoomDimensionsDraftPanel';
 import { SelectedOpeningInspector } from './SelectedOpeningInspector';
@@ -384,6 +385,8 @@ export function RightInspector() {
   const rightSidebarOpen = useStudioStore((s) => s.rightSidebarOpen);
   const toggleRightSidebar = useStudioStore((s) => s.toggleRightSidebar);
   const restoreDefaultRoom = useStudioStore((s) => s.restoreDefaultRoom);
+  const rightInspectorTab = useStudioStore((s) => s.rightInspectorTab);
+  const setRightInspectorTab = useStudioStore((s) => s.setRightInspectorTab);
 
   const [confirmRestoreOpen, setConfirmRestoreOpen] = useState(false);
 
@@ -414,29 +417,77 @@ export function RightInspector() {
         aria-label="Object and Room Inspector"
         className="z-20 flex h-full w-76 shrink-0 flex-col border-l border-stone-200 bg-[#faf8f5]"
       >
-        <div className="flex items-center justify-between border-b border-stone-200 px-3.5 py-2.5">
-          <div className="flex items-center gap-2">
-            <SlidersHorizontal className="h-4 w-4 text-stone-600" />
-            <h2 className="text-xs font-semibold tracking-wide text-stone-800 uppercase">
-              {selectedItem
-                ? 'Object Inspector'
-                : selectedOpening
-                  ? 'Opening Inspector'
-                  : 'Room Architecture'}
-            </h2>
+        <div className="flex items-center justify-between border-b border-stone-200 px-2.5 py-2">
+          <div
+            role="tablist"
+            aria-label="Inspector mode"
+            className="grid flex-1 grid-cols-3 rounded-lg bg-stone-200/70 p-0.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={rightInspectorTab === 'room'}
+              onClick={() => setRightInspectorTab('room')}
+              className={`rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                rightInspectorTab === 'room'
+                  ? 'bg-white text-stone-900 shadow-2xs'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              Room
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={rightInspectorTab === 'design'}
+              onClick={() => setRightInspectorTab('design')}
+              className={`rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                rightInspectorTab === 'design'
+                  ? 'bg-white text-stone-900 shadow-2xs'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              Design
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={rightInspectorTab === 'project'}
+              onClick={() => setRightInspectorTab('project')}
+              className={`rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                rightInspectorTab === 'project'
+                  ? 'bg-white text-stone-900 shadow-2xs'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              Project
+            </button>
           </div>
           <button
             type="button"
             onClick={toggleRightSidebar}
             aria-label="Collapse inspector panel"
-            className="rounded-md p-1 text-stone-500 transition-colors hover:bg-stone-200/70 hover:text-stone-900"
+            className="ml-1.5 rounded-md p-1 text-stone-500 transition-colors hover:bg-stone-200/70 hover:text-stone-900"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-3.5">
-          {selectedItem ? (
+          {rightInspectorTab === 'room' && (
+            <h2 className="mb-2.5 text-[11px] font-semibold tracking-wide text-stone-600 uppercase">
+              {selectedItem
+                ? 'Object Inspector'
+                : selectedOpening
+                  ? 'Opening Inspector'
+                  : 'Room Architecture'}
+            </h2>
+          )}
+          {rightInspectorTab === 'design' ? (
+            <DesignAppearancePanel />
+          ) : rightInspectorTab === 'project' ? (
+            <ProjectManagementPanel />
+          ) : selectedItem ? (
             <SelectedObjectInspector
               key={`${selectedItem.id}-${selectedItem.position[0].toFixed(3)}-${selectedItem.position[2].toFixed(3)}-${Math.round(radToYawDeg(selectedItem.rotationY))}`}
               item={selectedItem}

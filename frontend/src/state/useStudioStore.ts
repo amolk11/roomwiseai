@@ -19,7 +19,15 @@ import {
   type ProposalLifecycleStatus,
   type StructuredError,
 } from '../assistant/types';
+import { UpdateAppearanceCommand } from '../commands/appearanceCommands';
 import { ApplyAssistantBatchCommand } from '../commands/assistantCommands';
+import { resolveRoomAppearance } from '../domain/appearancePresets';
+import {
+  DEMO_SCENARIOS,
+  createNewEmptyProject,
+  type DemoScenarioSpec,
+} from '../domain/demoScenarios';
+import { findWalkthroughSpawnPose } from '../spatial/walkthroughCollision';
 import {
   AssistantClientError,
   fetchAssistantHealth,
@@ -81,6 +89,7 @@ import type {
   OpeningKind,
   ProjectDocument,
   QualityProfile,
+  RoomAppearance,
   RoomDimensions,
   RoomOpening,
   SaveStatus,
@@ -163,7 +172,14 @@ const INITIAL_SPATIAL_LAYERS: SpatialOverlayLayersState = {
 
 const INITIAL_SPATIAL_REPORT = analyzeRoomSpatial(DEFAULT_BEDROOM_PROJECT);
 
-interface StudioState {
+export type RightInspectorTab = 'room' | 'design' | 'project';
+
+export interface VrSessionHandler {
+  startVR: () => Promise<void>;
+  endVR: () => Promise<void>;
+}
+
+export interface StudioState {
   project: ProjectDocument;
   spatialReport: SpatialAnalysisReport;
   dragPreviewSpatial: DragPreviewSpatialResult | null;
@@ -189,6 +205,15 @@ interface StudioState {
   assistantPreview: AssistantPreviewState | null;
   assistantOptimizationStatus: AssistantOptimizationStatus | null;
   assistantLastPrompt: string | null;
+  rightInspectorTab: RightInspectorTab;
+  preWalkthroughState: {
+    viewMode: Exclude<ViewMode, 'walkthrough'>;
+    leftSidebarOpen: boolean;
+    rightSidebarOpen: boolean;
+    ceilingOverride: boolean | null;
+  } | null;
+  walkthroughResetNonce: number;
+  vrSessionActive: boolean;
   viewMode: ViewMode;
   editMode: EditMode;
   snapEnabled: boolean;
@@ -219,6 +244,21 @@ interface StudioState {
   metrics: SceneMetrics | null;
 
   setViewMode: (mode: ViewMode) => void;
+  setRightInspectorTab: (tab: RightInspectorTab) => void;
+  enterWalkthrough: () => boolean;
+  exitWalkthrough: () => void;
+  resetWalkthroughViewpoint: () => void;
+  registerVrSessionHandler: (handler: VrSessionHandler | null) => void;
+  setVrSessionActive: (active: boolean) => void;
+  enterVR: () => Promise<void>;
+  exitVR: () => Promise<void>;
+  updateAppearance: (patch: Partial<RoomAppearance>, label?: string) => boolean;
+  resetAppearance: () => boolean;
+  renameProject: (name: string) => void;
+  createNewProject: () => void;
+  loadDemoScenario: (scenarioId: DemoScenarioSpec['id']) => void;
+  loadImportedProject: (project: ProjectDocument, message?: string) => void;
+  saveProjectNow: () => void;
   setEditMode: (mode: EditMode) => void;
   setSnapEnabled: (enabled: boolean) => void;
   setTransforming: (active: boolean) => void;
@@ -325,6 +365,7 @@ let optRequestCounter = 1;
 let assistantAbortController: AbortController | null = null;
 let assistantRequestCounter = 1;
 const appliedProposalIds = new Set<string>();
+let vrSessionHandler: VrSessionHandler | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingSaveProject: ProjectDocument | null = null;
 
@@ -423,6 +464,10 @@ export const useStudioStore = create<StudioState>((set, get) => {
     assistantPreview: null,
     assistantOptimizationStatus: null,
     assistantLastPrompt: null,
+    rightInspectorTab: 'room',
+    preWalkthroughState: null,
+    walkthroughResetNonce: 1,
+    vrSessionActive: false,
     viewMode: 'dollhouse',
     editMode: 'select',
     snapEnabled: true,
@@ -462,18 +507,305 @@ export const useStudioStore = create<StudioState>((set, get) => {
     shadowRefreshNonce: 1,
     metrics: null,
 
-    setViewMode: (mode) =>
-      set((state) => ({
-        viewMode: mode,
-        ceilingOverride: null,
-        wallVisibility: {
-          ...state.wallVisibility,
-          ceiling: mode === 'room',
-        },
+    setRightInspectorTab: (rightInspectorTab) =>
+      set({
+        rightInspectorTab,
+        rightSidebarOpen: true,
+      }),
+
+    setViewMode: (mode) => {
+      if (mode === 'walkthrough') {
+        get().enterWalkthrough();
+        return;
+      }
+      set((state) => {
+        const wasWalkthrough = state.viewMode === 'walkthrough';
+        const prevSaved = state.preWalkthroughState;
+        return {
+          viewMode: mode,
+          preWalkthroughState: null,
+          leftSidebarOpen:
+            wasWalkthrough && prevSaved && !state.isPresentationMode
+              ? prevSaved.leftSidebarOpen
+              : state.leftSidebarOpen,
+          rightSidebarOpen:
+            wasWalkthrough && prevSaved && !state.isPresentationMode
+              ? prevSaved.rightSidebarOpen
+              : state.rightSidebarOpen,
+          ceilingOverride: null,
+          wallVisibility: {
+            ...state.wallVisibility,
+            ceiling: mode === 'room',
+          },
+          isTransforming: false,
+          transientTransform: null,
+          cameraAction: { type: 'preset', viewMode: mode, nonce: nextNonce() },
+        };
+      });
+    },
+
+    enterWalkthrough: () => {
+      const state = get();
+      const targetProject = selectDisplayedProject(state);
+      const spawn = findWalkthroughSpawnPose(targetProject);
+      if (!spawn.ok) {
+        set({
+          editorFeedback: {
+            kind: 'warning',
+            message: spawn.reason ?? 'No walkable floor space available for Walkthrough.',
+          },
+        });
+        return false;
+      }
+      const prevMode =
+        state.viewMode === 'walkthrough'
+          ? (state.preWalkthroughState?.viewMode ?? 'dollhouse')
+          : state.viewMode;
+      const saved = state.preWalkthroughState ?? {
+        viewMode: prevMode,
+        leftSidebarOpen: state.leftSidebarOpen,
+        rightSidebarOpen: state.rightSidebarOpen,
+        ceilingOverride: state.ceilingOverride,
+      };
+      set({
+        viewMode: 'walkthrough',
+        preWalkthroughState: saved,
+        editMode: 'select',
         isTransforming: false,
         transientTransform: null,
-        cameraAction: { type: 'preset', viewMode: mode, nonce: nextNonce() },
+        selectedItemId: null,
+        selectedOpeningId: null,
+        analysisOverlaysActive: false,
+        showDimensionsOverlay: false,
+        leftSidebarOpen: false,
+        rightSidebarOpen: false,
+        ceilingOverride: true,
+        wallVisibility: {
+          west: true,
+          east: true,
+          south: true,
+          north: true,
+          ceiling: true,
+        },
+        walkthroughResetNonce: nextNonce(),
+      });
+      return true;
+    },
+
+    exitWalkthrough: () =>
+      set((state) => {
+        if (state.viewMode !== 'walkthrough') return state;
+        const saved = state.preWalkthroughState ?? {
+          viewMode: 'dollhouse' as const,
+          leftSidebarOpen: true,
+          rightSidebarOpen: true,
+          ceilingOverride: null,
+        };
+        return {
+          viewMode: saved.viewMode,
+          preWalkthroughState: null,
+          leftSidebarOpen: state.isPresentationMode ? false : saved.leftSidebarOpen,
+          rightSidebarOpen: state.isPresentationMode ? false : saved.rightSidebarOpen,
+          ceilingOverride: saved.ceilingOverride,
+          wallVisibility: {
+            ...state.wallVisibility,
+            ceiling:
+              saved.ceilingOverride !== null
+                ? saved.ceilingOverride
+                : saved.viewMode === 'room',
+          },
+          cameraAction: { type: 'preset', viewMode: saved.viewMode, nonce: nextNonce() },
+        };
+      }),
+
+    resetWalkthroughViewpoint: () =>
+      set((state) => {
+        if (state.viewMode !== 'walkthrough') return state;
+        return { walkthroughResetNonce: nextNonce() };
+      }),
+
+    registerVrSessionHandler: (handler) => {
+      vrSessionHandler = handler;
+    },
+
+    setVrSessionActive: (active) =>
+      set((state) => ({
+        vrSessionActive: active,
+        ...(active
+          ? {
+              wallVisibility: {
+                west: true,
+                east: true,
+                south: true,
+                north: true,
+                ceiling: true,
+              },
+              analysisOverlaysActive: false,
+              showDimensionsOverlay: false,
+              isTransforming: false,
+              editMode: 'select' as const,
+            }
+          : {
+              cameraAction: {
+                type: 'preset' as const,
+                viewMode: state.viewMode === 'walkthrough' ? 'dollhouse' : state.viewMode,
+                nonce: nextNonce(),
+              },
+            }),
       })),
+
+    enterVR: async () => {
+      if (!vrSessionHandler) {
+        set({
+          editorFeedback: {
+            kind: 'warning',
+            message: 'WebXR renderer is still initializing. Use Desktop Walkthrough anytime.',
+          },
+        });
+        return;
+      }
+      await vrSessionHandler.startVR();
+    },
+
+    exitVR: async () => {
+      if (vrSessionHandler) {
+        await vrSessionHandler.endVR();
+      }
+      set({ vrSessionActive: false });
+    },
+
+    updateAppearance: (patch, label) => {
+      const state = get();
+      const current = resolveRoomAppearance(state.project.appearance);
+      const cmd = new UpdateAppearanceCommand(patch, current, label);
+      const res = commandHistory.execute(cmd, state.project);
+      if (!res.ok) return false;
+      if (res.noOp) return true;
+      set((prev) => ({
+        project: res.nextProject,
+        shadowRefreshNonce: prev.shadowRefreshNonce + 1,
+        ...syncHistoryFlags(),
+      }));
+      scheduleSave(res.nextProject);
+      return true;
+    },
+
+    resetAppearance: () => {
+      const state = get();
+      const current = resolveRoomAppearance(state.project.appearance);
+      const cmd = new UpdateAppearanceCommand(null, current, 'Reset Interior Appearance');
+      const res = commandHistory.execute(cmd, state.project);
+      if (!res.ok || res.noOp) return true;
+      set((prev) => ({
+        project: res.nextProject,
+        shadowRefreshNonce: prev.shadowRefreshNonce + 1,
+        editorFeedback: { kind: 'info', message: 'Reset interior materials and lighting.' },
+        ...syncHistoryFlags(),
+      }));
+      scheduleSave(res.nextProject);
+      return true;
+    },
+
+    renameProject: (name) => {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      set((prev) => {
+        const nextProject = { ...prev.project, name: trimmed.slice(0, 120) };
+        scheduleSave(nextProject);
+        return { project: nextProject };
+      });
+    },
+
+    createNewProject: () => {
+      const next = createNewEmptyProject();
+      commandHistory.clear();
+      appliedProposalIds.clear();
+      set((prev) => ({
+        project: next,
+        spatialReport: analyzeRoomSpatial(next),
+        optimizationPreview: null,
+        optimizationResult: null,
+        assistantPreview: null,
+        selectedItemId: null,
+        selectedOpeningId: null,
+        selectedViolationId: null,
+        editMode: 'select',
+        editorFeedback: { kind: 'info', message: 'Created new empty studio room.' },
+        shadowRefreshNonce: prev.shadowRefreshNonce + 1,
+        cameraAction: { type: 'preset', viewMode: 'dollhouse', nonce: nextNonce() },
+        ...syncHistoryFlags(),
+      }));
+      scheduleSave(next);
+    },
+
+    loadDemoScenario: (scenarioId) => {
+      const spec = DEMO_SCENARIOS.find((d) => d.id === scenarioId);
+      if (!spec) return;
+      const next = spec.createProject();
+      commandHistory.clear();
+      appliedProposalIds.clear();
+      set((prev) => ({
+        project: next,
+        spatialReport: analyzeRoomSpatial(next),
+        optimizationPreview: null,
+        optimizationResult: null,
+        optimizationLocks: [],
+        assistantPreview: null,
+        selectedItemId: null,
+        selectedOpeningId: null,
+        selectedViolationId: null,
+        editMode: 'select',
+        viewMode: prev.viewMode === 'walkthrough' ? 'dollhouse' : prev.viewMode,
+        preWalkthroughState: null,
+        editorFeedback: { kind: 'info', message: `Loaded ${spec.title}.` },
+        shadowRefreshNonce: prev.shadowRefreshNonce + 1,
+        cameraAction: { type: 'preset', viewMode: 'dollhouse', nonce: nextNonce() },
+        ...syncHistoryFlags(),
+      }));
+      scheduleSave(next);
+    },
+
+    loadImportedProject: (imported, message) => {
+      const cloned = cloneProjectDocument(imported);
+      commandHistory.clear();
+      appliedProposalIds.clear();
+      set((prev) => ({
+        project: cloned,
+        spatialReport: analyzeRoomSpatial(cloned),
+        optimizationPreview: null,
+        optimizationResult: null,
+        optimizationLocks: [],
+        assistantPreview: null,
+        selectedItemId: null,
+        selectedOpeningId: null,
+        selectedViolationId: null,
+        editMode: 'select',
+        autosaveProtected: false,
+        viewMode: prev.viewMode === 'walkthrough' ? 'dollhouse' : prev.viewMode,
+        preWalkthroughState: null,
+        editorFeedback: {
+          kind: 'info',
+          message: message ?? `Imported "${cloned.name}".`,
+        },
+        shadowRefreshNonce: prev.shadowRefreshNonce + 1,
+        cameraAction: { type: 'preset', viewMode: 'dollhouse', nonce: nextNonce() },
+        ...syncHistoryFlags(),
+      }));
+      scheduleSave(cloned);
+    },
+
+    saveProjectNow: () => {
+      const state = get();
+      const res = saveLocalProject(state.project);
+      set({
+        saveStatus: res.ok ? 'saved' : 'error',
+        saveMessage: res.ok ? 'Saved project locally.' : (res.error ?? 'Save failed.'),
+        editorFeedback: {
+          kind: res.ok ? 'info' : 'error',
+          message: res.ok ? 'Project saved to browser storage.' : (res.error ?? 'Save failed.'),
+        },
+      });
+    },
 
     toggleCeilingVisibility: () =>
       set((state) => {
@@ -2098,6 +2430,10 @@ export const useStudioStore = create<StudioState>((set, get) => {
         assistantPreview: null,
         assistantOptimizationStatus: null,
         assistantLastPrompt: null,
+        rightInspectorTab: 'room',
+        preWalkthroughState: null,
+        walkthroughResetNonce: 1,
+        vrSessionActive: false,
         ceilingOverride: null,
         showDimensionsOverlay: false,
         editMode: 'select',

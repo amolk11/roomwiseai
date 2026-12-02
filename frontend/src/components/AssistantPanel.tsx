@@ -18,7 +18,9 @@ const EXAMPLE_PROMPTS = [
   'Explain the spatial problems in my room.',
   'Improve circulation without moving my bed.',
   'Move the study desk closer to the window.',
+  'Optimize the layout for more open space.',
   'Increase the room width to 6 meters.',
+  'Explain the improvements in this optimized layout.',
 ];
 
 export function AssistantPanel() {

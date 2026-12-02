@@ -1,16 +1,24 @@
 import { useMemo } from 'react';
 import { ContactShadows, Environment } from '@react-three/drei';
 import * as THREE from 'three';
+import {
+  LIGHTING_PRESET_CONFIGS,
+  resolveRoomAppearance,
+} from '../domain/appearancePresets';
 import { selectDisplayedProject, useStudioStore } from '../state/useStudioStore';
 import { QUALITY_PROFILES } from './qualityConfig';
 
 export function LightingRig() {
   const qualityProfile = useStudioStore((s) => s.qualityProfile);
   const viewMode = useStudioStore((s) => s.viewMode);
-  const dimensions = useStudioStore((s) => selectDisplayedProject(s).dimensions);
-  const furniture = useStudioStore((s) => selectDisplayedProject(s).furniture);
+  const displayedProject = useStudioStore(selectDisplayedProject);
+  const { dimensions, furniture } = displayedProject;
+  const appearance = resolveRoomAppearance(displayedProject.appearance);
   const shadowRefreshNonce = useStudioStore((s) => s.shadowRefreshNonce);
   const quality = QUALITY_PROFILES[qualityProfile];
+
+  const lightingCfg = LIGHTING_PRESET_CONFIGS[appearance.lightingPreset];
+  const scale = appearance.lightIntensity;
 
   const cx = dimensions.width * 0.5;
   const cz = dimensions.length * 0.5;
@@ -35,7 +43,7 @@ export function LightingRig() {
   }, [cx, cz]);
 
   const sunPosition: [number, number, number] =
-    viewMode === 'room'
+    viewMode === 'room' || viewMode === 'walkthrough'
       ? [cx + dimensions.width * 0.45, dimensions.height + 1.6, cz + dimensions.length * 1.25]
       : [cx + maxSpan * 0.95, Math.max(dimensions.height * 2.3, maxSpan * 1.35), cz - maxSpan * 1.15];
 
@@ -46,15 +54,17 @@ export function LightingRig() {
       <Environment
         files="/assets/hdri/blinds_1k.hdr"
         resolution={quality.envResolution}
-        environmentIntensity={0.46}
+        environmentIntensity={lightingCfg.envIntensity * scale}
       />
 
-      <hemisphereLight args={['#f6f8fc', '#d8c7b2', 0.68]} />
+      <hemisphereLight
+        args={[lightingCfg.hemiSky, lightingCfg.hemiGround, lightingCfg.hemiIntensity * scale]}
+      />
 
       <directionalLight
         position={sunPosition}
-        intensity={1.68}
-        color="#fff4e3"
+        intensity={lightingCfg.sunIntensity * scale}
+        color={lightingCfg.sunColor}
         target={sunTarget}
         castShadow
         shadow-mapSize-width={quality.shadowMapSize}
@@ -71,33 +81,39 @@ export function LightingRig() {
 
       <directionalLight
         position={[cx - maxSpan * 0.9, Math.max(4.2, dimensions.height * 1.4), cz + maxSpan * 0.45]}
-        intensity={0.48}
-        color="#edf2fc"
+        intensity={lightingCfg.fillIntensity * scale}
+        color={lightingCfg.fillColor}
       />
 
       {/* Practical warm point lights synced with live table lamps */}
-      {lampFixtures.map((lamp) => (
-        <pointLight
-          key={lamp.id}
-          position={[lamp.position[0], lamp.position[1] + 0.33, lamp.position[2]]}
-          intensity={0.42}
-          distance={2.1}
-          decay={2}
-          color="#ffd7a3"
-        />
-      ))}
+      {appearance.practicalLampsOn &&
+        lampFixtures.map((lamp) => (
+          <pointLight
+            key={lamp.id}
+            position={[lamp.position[0], lamp.position[1] + 0.33, lamp.position[2]]}
+            intensity={lightingCfg.lampIntensity * scale}
+            distance={2.6}
+            decay={2}
+            color="#ffd7a3"
+          />
+        ))}
 
       {/* Subtle overhead pendant warm fill scaled cleanly to room dimensions */}
-      {ceilingFixtures.map((fixture) => (
-        <pointLight
-          key={`ceil-${fixture.id}`}
-          position={[fixture.position[0], Math.max(1.2, fixture.position[1] - 0.12), fixture.position[2]]}
-          intensity={0.34}
-          distance={Math.max(4.5, maxSpan * 0.9)}
-          decay={2}
-          color="#fff1dc"
-        />
-      ))}
+      {appearance.practicalLampsOn &&
+        ceilingFixtures.map((fixture) => (
+          <pointLight
+            key={`ceil-${fixture.id}`}
+            position={[
+              fixture.position[0],
+              Math.max(1.2, fixture.position[1] - 0.12),
+              fixture.position[2],
+            ]}
+            intensity={lightingCfg.lampIntensity * 0.8 * scale}
+            distance={Math.max(4.5, maxSpan * 0.9)}
+            decay={2}
+            color="#fff1dc"
+          />
+        ))}
 
       {quality.contactShadows && (
         <ContactShadows
