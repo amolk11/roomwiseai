@@ -151,5 +151,22 @@ describe('Optimization Constraints, Reproducibility & Staged Search', () => {
       });
       expect(div.rmsdM >= 0.45 || div.maxSingleChangeM >= 0.35).toBe(true);
     }
+
+    // Catalog-aware rotational symmetry: Queen Bed 180 deg flip counts full PI difference; Area Rug 180 deg flip counts 0
+    const bed = scrambled.furniture.find((f) => f.id === 'bed-queen-01')!;
+    const rug = scrambled.furniture.find((f) => f.id === 'rug-bedroom-01')!;
+    const bedDiv = computeLayoutDiversityMetrics({
+      transformsA: { [bed.id]: { position: [1, 0, 1], rotationY: 0 } },
+      transformsB: { [bed.id]: { position: [1, 0, 1], rotationY: Math.PI } },
+      movableItems: [bed],
+    });
+    expect(bedDiv.maxSingleChangeM).toBeGreaterThan(1.0);
+
+    const rugDiv = computeLayoutDiversityMetrics({
+      transformsA: { [rug.id]: { position: [1, 0, 1], rotationY: 0 } },
+      transformsB: { [rug.id]: { position: [1, 0, 1], rotationY: Math.PI } },
+      movableItems: [rug],
+    });
+    expect(rugDiv.maxSingleChangeM).toBeCloseTo(0, 4);
   });
 });
