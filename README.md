@@ -2,11 +2,13 @@
 
 **RoomWise AI** is a browser-native, AI-powered 3D interior design, spatial optimization, and WebXR virtual reality studio developed as a B.Tech Robotics and Artificial Intelligence academic engineering project.
 
-> **Current Status**: **`v0.4.0` Spatial Intelligence, Collision Detection, Circulation & Ergonomics Engine** (`accepted` baseline on `main`). Next milestone: **`v0.5.0` Intelligent Layout Optimization** (`planned`). See [`ROADMAP.md`](./ROADMAP.md) for upcoming milestones.
+> **Current Status**: **`v0.4.0` Spatial Intelligence Engine** (`accepted` baseline on `main`). **`v0.5.0` Intelligent Layout Optimization** is **`verified`** on `release/v0.5.0` awaiting final owner acceptance. Next milestone: **`v0.6.0` Conversational AI Interior Design Agent** (`planned`). See [`ROADMAP.md`](./ROADMAP.md) for upcoming milestones.
 
 ---
 
-## Implemented Through v0.4.0
+## Implemented Through v0.5.0 (Verified on `release/v0.5.0`)
+
+- **Intelligent Layout Optimization (`v0.5.0`)**: Client-side Web Worker optimizer (`ADR-002`) running a 7-stage evaluation pipeline (multi-start greedy seeding + seeded simulated annealing + RMSD diversity archive) maximizing $U = 0.30E + 0.25S + 0.20C + 0.10L + 0.15P$ while strictly enforcing `v0.4.0` SAT collisions, doorway access, and session furniture locks; includes 5 presets, custom weights, non-destructive `Previewing Option #k` mode, and atomic single-Undo `ApplyOptimizedLayoutCommand` (`120 FPS` viewport responsiveness).
 
 - **Spatial Intelligence, Collisions & Ergonomics (`v0.4.0`)**: Pure TypeScript 2D OBB + Y-interval SAT engine, explicit interaction policy matrix (floor rugs, surface tops, verified desk kneehole nesting, soft curtain hem grace, `>= 0.03 m` ceiling pendant headroom), directional furniture access & multi-wall door/window obstruction checks, AABB-windowed `0.10 m` TypedArray occupancy grid + `0.22 m` body-radius 4-connected orthogonal BFS reachability (`0.58–3.69 ms` uncached up to `14,400` cells), heuristic `[0..100]` scorecard cleanly separated from hard physical feasibility, repaired conflict-free default bedroom (`89/100`) preserving user-saved layouts, `0.04 ms` live drag collision previews, `Analyze` toolbar toggle, `Analysis` tab, and 8 independent 3D overlays (`106–121 FPS`).
 
@@ -60,6 +62,7 @@ npm run test:e2e    # Playwright headless browser & screenshot suite
 - [Testing Strategy](./docs/TESTING_STRATEGY.md)
 - [Asset Manifest](./docs/assets/ASSET_MANIFEST.md)
 - [ADR-001: Browser-Native Architecture](./docs/decisions/ADR-001-browser-native-architecture.md)
+- [ADR-002: Client-Worker Optimization Architecture](./docs/decisions/ADR-002-client-worker-optimization-architecture.md)
 - [v0.1.0 Release Tracking](./docs/releases/v0.1.0.md)
 - [v0.1.0 Verification Report](./evidence/v0.1.0/verification-report.md)
 - [v0.2.0 Release Tracking](./docs/releases/v0.2.0.md)
@@ -68,3 +71,5 @@ npm run test:e2e    # Playwright headless browser & screenshot suite
 - [v0.3.0 Verification Report](./evidence/v0.3.0/verification-report.md)
 - [v0.4.0 Release Tracking](./docs/releases/v0.4.0.md)
 - [v0.4.0 Verification Report](./evidence/v0.4.0/verification-report.md)
+- [v0.5.0 Release Tracking](./docs/releases/v0.5.0.md)
+- [v0.5.0 Verification Report](./evidence/v0.5.0/verification-report.md)

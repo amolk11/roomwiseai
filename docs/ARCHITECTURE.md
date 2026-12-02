@@ -52,8 +52,9 @@ Wall    │      Ceiling: Y = height │  Wall
 4. **Domain & Contracts (`src/domain/`, `src/types/`, `contracts/`)**: Versioned `ProjectDocument` schema (`schemaVersion`), room/opening/furniture models, migration adapters.
 5. **Catalog (`src/catalog/`)**: Bundled furniture catalog metadata, real-world dimensions, clearance & kneehole geometry metadata (`v0.4.0`), and local asset paths.
 6. **Geometry & Spatial Intelligence Engine (`src/geometry/`, `src/spatial/`)**: Pure deterministic math decoupled from React and Three.js (`wallFrame.ts`, `openings.ts`, `roomResize.ts`, `bounds.ts`, plus `v0.4.0` SAT/OBB collision policy, directional clearances, `0.10 m` 4-connected orthogonal shortest-grid-path BFS circulation, ergonomic heuristics, and collision-free placement solver in `src/spatial/`).
-7. **Commands (`src/commands/`)**: Typed atomic edit commands (`v0.2.0+`).
-8. **Backend Optimization & AI (`backend/`)**: FastAPI layout optimizer (`v0.5.0+`) and OpenRouter tool-calling orchestrator (`v0.6.0+`).
+7. **Optimization Engine & Web Worker (`src/optimization/`, `src/workers/`, `src/services/optimizationWorkerClient.ts`)**: Pure TypeScript 7-stage layout optimization (multi-start greedy + seeded simulated annealing + RMSD diversity archive) executing off-thread (`ADR-002`) directly against `src/spatial/` with cooperative cancellation and detached candidate preview contracts (`v0.5.0`).
+8. **Commands (`src/commands/`)**: Typed atomic edit commands (`v0.2.0+`, including `ApplyOptimizedLayoutCommand`).
+9. **Conversational AI Backend (`backend/`, `v0.6.0+`)**: FastAPI OpenRouter tool-calling orchestrator (deferred from `v0.5.0` per `ADR-002` so geometry math stays single-source in TypeScript).
 9. **Persistence (`src/services/`)**: Versioned JSON serialization, local storage, and Unity Schema v2 adapter (`v0.8.0`).
 10. **XR Interactions (`src/xr/`)**: WebXR capability probe (`v0.1.0` smoke test) and full VR session/locomotion (`v0.7.0`).
 

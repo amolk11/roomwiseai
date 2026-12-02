@@ -17,8 +17,8 @@ Status definitions:
 | **v0.2.0** | Interactive Interior Editor | `accepted` | Searchable catalog with thumbnails, select/move/rotate/add/remove/duplicate furniture, grid snapping, boundary clamping, Undo/Redo command stack, local autosave |
 | **v0.3.0** | Dynamic Room Geometry | `accepted` | Configurable room width/length/height/wall thickness, multi-door & multi-window support on all 4 walls, deterministic wall decomposition, ceiling toggle, transactional resize |
 | **v0.4.0** | Spatial Intelligence Engine | `accepted` | Oriented footprints, SAT collision detection & policy matrix, directional clearances, 0.10m walkable floor grid, 4-connected BFS reachability, 8 spatial overlays, ergonomic heuristic scorecard, repaired default bedroom |
-| **v0.5.0** | Intelligent Layout Optimization | `planned` | FastAPI backend, candidate placement & constraint-aware search, weighted utility model, ranked layout alternatives, comparison UI, atomic apply |
-| **v0.6.0** | Conversational AI Interior Design Agent | `planned` | OpenRouter backend integration, structured NL intent → validated commands, design explanations, preview/confirm flow, labeled offline demo mode |
+| **v0.5.0** | Intelligent Layout Optimization | `verified` | Pure TypeScript Web Worker optimizer (`ADR-002`), staged candidate search (greedy + seeded simulated annealing), multi-objective utility ($U = 0.30E + 0.25S + 0.20C + 0.10L + 0.15P$), locked items, diverse ranked alternatives, non-destructive preview, atomic apply (awaiting acceptance on `release/v0.5.0`) |
+| **v0.6.0** | Conversational AI Interior Design Agent | `planned` | Python 3.12 + FastAPI + OpenRouter backend integration (server-side API key isolation), structured NL intent → validated commands, design explanations, preview/confirm flow, labeled offline demo mode |
 | **v0.7.0** | Immersive Virtual Reality Experience | `planned` | Desktop WASD + mouse-look walkthrough, WebXR session, XR controllers, teleportation, snap turning, desktop-to-VR sync |
 | **v0.8.0** | Interior Customization & Project Management | `planned` | Per-wall/floor/furniture materials, design themes, lighting temperature & day/night presets, JSON import/export, Unity Schema v2 import adapter, screenshots |
 | **v0.9.0** | Performance & Demo Engineering | `planned` | Asset compression, lazy loading, profiling, adaptive graphics quality profiles, offline demo validation, presentation mode, full E2E regression |
@@ -54,13 +54,13 @@ Status definitions:
 - AABB-windowed TypedArray `0.10 m` occupancy grid + `0.22 m` body-radius 4-connected orthogonal BFS circulation reachability, multi-door connectivity, and reconstructed shortest grid paths (`3.11 ms` worst-case `12×12 m` 50-item stress)
 - Real-time `0.04 ms` pointer drag collision preview, command validation with step-by-step legacy conflict repair, repaired default bedroom (`1.36 m` wardrobe) + retained `LEGACY_DEFAULT_BEDROOM_CONFLICT_FIXTURE`, ergonomic `[0..100]` heuristic scorecard, `Analyze` toolbar toggle, and 8 independent 3D visual overlays
 
-### v0.5.0 — Intelligent Layout Optimization (`planned`)
-- Python 3.12 + FastAPI + Pydantic + NumPy/SciPy service
-- Shared cross-language geometry test fixtures
-- Candidate layout generation and multi-objective ranking ($U = 0.30E + 0.25S + 0.20C + 0.10L + 0.15P$)
+### v0.5.0 — Intelligent Layout Optimization (`verified`)
+- Client-side Web Worker optimization architecture (`ADR-002`): reuses authoritative `src/spatial/` engine cleanly without duplicating SAT/BFS geometry in Python (FastAPI deferred to `v0.6.0` for OpenRouter secret isolation)
+- Multi-start greedy initialization + seeded simulated annealing + 7-stage evaluation pipeline + RMSD diversity archive
+- Multi-objective utility ($U = 0.30E + 0.25S + 0.20C + 0.10L + 0.15P$), session furniture locks, non-destructive preview, and atomic `ApplyOptimizedLayoutCommand`
 
 ### v0.6.0 — Conversational AI Interior Design Agent (`planned`)
-- Server-side OpenRouter integration with structured tool-calling outputs
+- Python 3.12 + FastAPI + Pydantic + server-side OpenRouter integration with structured tool-calling outputs
 - Natural language → validated typed commands → deterministic execution → explanation
 
 ### v0.7.0 — Immersive Virtual Reality Experience (`planned`)
